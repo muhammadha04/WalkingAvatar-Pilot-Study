@@ -68,6 +68,15 @@
         "com.unity.xr.interaction.toolkit": "2.3.0"
       }
     },
+    "com.soupday.cc3_unity_tools": {
+      "version": "file:../ExternalPackages/com.soupday.cc3_unity_tools",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.0.0",
+        "com.unity.timeline": "1.0.0"
+      }
+    },
     "com.unity.addressables": {
       "version": "2.7.2",
       "depth": 1,

@@ -41,6 +41,8 @@ namespace WalkingEyeExperiment
         public bool passthroughRoom = true;
         [Header("Experiment start menu")]
         public bool requireStartMenu = true;
+        [Tooltip("Use the step-by-step start flow (environment, floor, session). Off falls back to the old single-screen menu.")]
+        public bool useNewMenu = true;
         public bool requireValidGazeToStart = true;
         public GazeSource selectedGazeSource = GazeSource.HeadsetOnly;
         [Range(1,9999)] public int participantNumber = 1;
@@ -63,6 +65,7 @@ namespace WalkingEyeExperiment
         Material menuMaterial, menuTextMaterial;
         PerceptionPilotDemoRunner pilotRunner;
         Canvas validationCanvas;
+        bool validationMenuReady;
         TMPro.TextMeshProUGUI validationStatus;
         readonly List<LineRenderer> validationFloorLines = new List<LineRenderer>();
         GameObject validationAvatarRoot;
@@ -99,6 +102,11 @@ namespace WalkingEyeExperiment
 
         void Start()
         {
+            // The build scene was last saved before useNewMenu existed, so its value there is whatever Unity happens
+            // to default to rather than a choice anyone made, and the old menu has no row cursor and no laser.
+            // The demonstration needs the step-by-step menu, so say so outright instead of trusting serialization.
+            useNewMenu=true;
+            Debug.Log($"[SeatedPlatform] {StudyMenu.BuildStamp}; step-by-step menu = {useNewMenu}");
             // Quest floor-level tracking gives the camera a stable eye height above the
             // scene floor. The camera is only sampled during the start calibration; trial
             // placement uses that saved start pose and the corridor junction marker.
@@ -109,7 +117,9 @@ namespace WalkingEyeExperiment
                 if(manager) manager.trackingOriginType=OVRManager.TrackingOrigin.FloorLevel;
             }
             if(XRSettings.isDeviceActive) StartCoroutine(EnsureCameraAboveFloor());
-            if (useVirtualCorridorEnvironment)
+            // With the step-by-step menu the participant's environment is chosen on its first screen, so the
+            // passthrough layers are left as they are until ApplyEnvironment runs.
+            if (useVirtualCorridorEnvironment && !(requireStartMenu && useNewMenu))
             {
                 // This study runs in a rendered virtual scene, not over the room cameras.
                 passthroughRoom = false;
@@ -130,7 +140,7 @@ namespace WalkingEyeExperiment
             if(requireStartMenu)
             {
                 ExperimentStarted=false;
-                BuildStartMenu();
+                if(useNewMenu) BuildStudyMenu(); else BuildStartMenu();
                 if(headsetStatus) headsetStatus.gameObject.SetActive(false);
             }
             else ExperimentStarted=true;
@@ -168,6 +178,28 @@ namespace WalkingEyeExperiment
             if(inputSystemLeftClick!=null) leftStickClick|=inputSystemLeftClick.isPressed;
             bool leftStickPressed=leftStickClick && !leftStickClickWasDown;
             leftStickClickWasDown=leftStickClick;
+            // The menu's own help text tells the participant to press the trigger, but nothing read it: only the
+            // A button was wired. Read both hands' triggers, through the analogue axis too, since some OpenXR
+            // runtimes do not report triggerButton.
+            bool triggerHeld=false;
+            foreach(var node in new[]{XRNode.RightHand,XRNode.LeftHand})
+            {
+                var td=InputDevices.GetDeviceAtXRNode(node);
+                if(!td.isValid) continue;
+                if(td.TryGetFeatureValue(CommonUsages.triggerButton,out bool tb) && tb) { triggerHeld=true; break; }
+                if(td.TryGetFeatureValue(CommonUsages.trigger,out float ta) && ta>.55f) { triggerHeld=true; break; }
+            }
+            bool triggerPressed=triggerHeld && !triggerWasDown;
+            triggerWasDown=triggerHeld;
+            if(studyPointer && (ExperimentStarted || validationActive || !useNewMenu || uiHost==null))
+                studyPointer.Show(false);
+            if(validationActive && !validationMenuReady)
+            {
+                // The validation screen failed to build. Rather than freeze, go back to the menu.
+                Debug.LogWarning("[SeatedPlatform] room setup did not open; returning to the menu.");
+                validationActive=false;
+                if(uiHost) uiHost.SetVisible(true);
+            }
             if(validationActive)
             {
                 UpdateValidation(leftPrimary && !leftPrimaryWasDown, primary && !primaryWasDown,
@@ -176,6 +208,13 @@ namespace WalkingEyeExperiment
                     Keyboard.current!=null && (Keyboard.current.aKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame),
                     Keyboard.current!=null && Keyboard.current.rKey.wasPressedThisFrame,
                     Keyboard.current!=null && Keyboard.current.yKey.wasPressedThisFrame,leftStickPressed);
+                primaryWasDown=primary; secondaryWasDown=secondary;
+                leftPrimaryWasDown=leftPrimary; leftSecondaryWasDown=leftSecondary;
+                return;
+            }
+            if(!ExperimentStarted && useNewMenu && uiHost)
+            {
+                // ResearcherUIHost reads input itself; nothing to drive from here.
                 primaryWasDown=primary; secondaryWasDown=secondary;
                 leftPrimaryWasDown=leftPrimary; leftSecondaryWasDown=leftSecondary;
                 return;
@@ -302,7 +341,7 @@ namespace WalkingEyeExperiment
                 menuStatusText.text=ready ? "Ready  ·  eye tracking OK" : "Waiting for eye tracking..."+reason;
             }
         }
-        void CycleAvatarAppearance()
+        public void CycleAvatarAppearance()
         {
             selectedAppearance=selectedAppearance==AvatarAppearanceController.Appearance.Realistic
                 ? AvatarAppearanceController.Appearance.BiologicalMotion
@@ -373,6 +412,10 @@ namespace WalkingEyeExperiment
             ExperimentStarted=true;
             if(corridorPreviewAvatar) corridorPreviewAvatar.SetActive(false);
             if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(false);
+            // Only the old menu's canvas was hidden here, so the step-by-step menu stayed up and the walker went
+            // behind it for the whole session.
+            if(uiHost) uiHost.SetVisible(false);
+            if(studyPointer) studyPointer.Show(false);
             if(headsetStatus) headsetStatus.gameObject.SetActive(false);
             if(gaze) gaze.debugVisualization=false;
             var rig=FindFirstObjectByType<OVRCameraRig>();
@@ -411,7 +454,8 @@ namespace WalkingEyeExperiment
             ExperimentStarted=false;
             if(corridorPreviewAvatar) corridorPreviewAvatar.SetActive(false);
             if(headsetStatus) headsetStatus.gameObject.SetActive(false);
-            if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(true);
+            if(useNewMenu && uiHost) uiHost.SetVisible(true);
+            else if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(true);
             SetGazeSource(selectedGazeSource);
         }
         static readonly Color UiPanel=new Color(.03f,.05f,.08f,.97f), UiRow=new Color(.07f,.11f,.16f,1f), UiFrame=new Color(.30f,.42f,.52f,1f),
@@ -493,13 +537,18 @@ namespace WalkingEyeExperiment
         }
         TMPro.TextMeshProUGUI menuRoomValueText;
 
-        void EnterValidation()
+        public void EnterValidation()
         {
             validationActive=true;
-            startMenuCanvas.gameObject.SetActive(false);
+            // BuildStartMenu only runs for the old menu, so this canvas is null whenever the step-by-step menu is in
+            // use. Dereferencing it threw, which left validationActive stuck on with no validation menu ever built,
+            // and Update then returned early on every frame: the whole menu froze for the rest of the session.
+            if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(false);
+            validationMenuReady=false;
             validationFloorY=ResolveConfirmedFloorY(out validationFloorSource);
             BuildValidationFloorMarker();
             BuildValidationMenu(validationFloorSource);
+            validationMenuReady=validationCanvas;
         }
 
         // Quest Guardian's setup establishes the Floor Level tracking origin. That is the
@@ -643,16 +692,147 @@ namespace WalkingEyeExperiment
         void ExitValidation(bool confirmed)
         {
             if(!validationActive) return;
-            validationActive=false; ResetValidationAvatar();
+            validationActive=false; validationMenuReady=false; ResetValidationAvatar();
             if(validationCanvas) Destroy(validationCanvas.gameObject); validationCanvas=null; validationStatus=null;
             if(validationGridRoot) Destroy(validationGridRoot); validationGridRoot=null;
             validatedFloorY=validationFloorY; hasValidatedFloor=confirmed;
-            if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(true);
+            if(useNewMenu && uiHost) uiHost.SetVisible(true);
+            else if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(true);
             if(confirmed&&menuStatusText) menuStatusText.text=$"SETUP CONFIRMED · floor y = {validatedFloorY:0.000} m";
             if(menuRoomValueText) { menuRoomValueText.text=confirmed ? "done" : "optional"; menuRoomValueText.color=confirmed ? UiGood : UiMuted; }
         }
+        StudyPointer studyPointer;
+        bool triggerWasDown;
+        StimulusDiagnostics inspector;
+        bool menuAxisLatched;
+
+        void BuildStudyMenu()
+        {
+            var rig=FindFirstObjectByType<OVRCameraRig>();
+            Transform headAnchor=rig && rig.centerEyeAnchor ? rig.centerEyeAnchor : (participantCamera ? participantCamera.transform : transform);
+            // The step-by-step menu is replaced by the researcher interface: one application, five screens, the same
+            // state on the desktop and in the headset.
+            studyConfig=studyConfig ?? new UI.StudyConfig();
+            studyConfig.ParticipantId="P"+participantNumber.ToString("D3");
+            studyConfig.SimulatedFieldLoss=simulationEnabled;
+            studyConfig.FieldOfViewDeg=selectedTunnelFov;
+            studyConfig.GazeRecording=selectedGazeSource==GazeSource.PupilLabs;
+            uiHost=UI.ResearcherUIHost.Create(headAnchor,participantCamera,studyConfig);
+            var ui=uiHost.UI;
+            ui.GetMotionReport=()=>MotionValidation.Check(MocapClipLibrary.Load(),PerceptionPilotDemoRunner.DetectionConditions);
+            ui.HeadsetConnected=()=>XRSettings.isDeviceActive;
+            ui.ControllersConnected=()=>StudyPointer.NodeTracked(XRNode.RightHand)||StudyPointer.NodeTracked(XRNode.LeftHand);
+            ui.GazeConnected=()=>gaze&&gaze.Current.valid;
+            ui.LastSessionSummary=DescribeLastSession;
+            ui.OpenMotionInspector=OpenStimulusInspector;
+            ui.StartPractice=()=>{ studyConfig.DevelopmentMode=true; ApplyConfigAndStart(); };
+            ui.StartSession=ApplyConfigAndStart;
+        }
+
+        UI.StudyConfig studyConfig;
+        UI.ResearcherUIHost uiHost;
+
+        /// <summary>Carry what the researcher set on the interface into the session, then begin.</summary>
+        void ApplyConfigAndStart()
+        {
+            SetParticipantNumber(studyConfig.ParticipantNumber);
+            SetSimulationEnabled(studyConfig.SimulatedFieldLoss);
+            SetTunnelFov(studyConfig.FieldOfViewDeg);
+            BeginExperiment();
+        }
+
+        /// <summary>The most recent trial log on disk, described in one line for the Overview and Results screens.</summary>
+        string DescribeLastSession()
+        {
+            try
+            {
+                var dir=System.IO.Path.Combine(Application.persistentDataPath,"PerceptionPilot");
+                if(!System.IO.Directory.Exists(dir)) return "No session recorded yet.";
+                var files=new System.IO.DirectoryInfo(dir).GetFiles("*.csv");
+                if(files.Length==0) return "No session recorded yet.";
+                System.Array.Sort(files,(a,b)=>b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
+                var newest=files[0];
+                int rows=System.Math.Max(0,System.IO.File.ReadAllLines(newest.FullName).Length-1);
+                return $"{newest.Name} — {rows} trials, {newest.LastWriteTime:yyyy-MM-dd HH:mm}";
+            }
+            catch(System.Exception e) { return "Could not read the session folder: "+e.Message; }
+        }
+
+        /// <summary>Applies the environment chosen on the menu's first screen.</summary>
+        public void ApplyEnvironment(bool passthrough)
+        {
+            passthroughRoom=passthrough;
+            useVirtualCorridorEnvironment=!passthrough;
+            if(passthrough)
+            {
+                var rig=FindFirstObjectByType<OVRCameraRig>();
+                if(rig)
+                {
+                    var manager=rig.GetComponent<OVRManager>();
+                    if(manager) manager.isInsightPassthroughEnabled=true;
+                    foreach(var layer in rig.GetComponentsInChildren<OVRPassthroughLayer>(true)) layer.enabled=true;
+                }
+                if(participantCamera)
+                {
+                    participantCamera.clearFlags=CameraClearFlags.SolidColor;
+                    participantCamera.backgroundColor=new Color(0f,0f,0f,0f);
+                }
+                if(XRSettings.isDeviceActive) OVRManager.eyeFovPremultipliedAlphaModeEnabled=true;
+                MocapFigure.Profile=DemoProfile.ProfileFor(true);
+                if(corridorPreviewAvatar) corridorPreviewAvatar.SetActive(false);
+            }
+            else
+            {
+                DisablePassthroughForVirtualScene();
+                // the demonstration keeps real soft shadows in the virtual room too
+                MocapFigure.Profile=DemoProfile.ProfileFor(false);
+                EnsureDemoShadowLight();
+            }
+            Debug.Log($"[SeatedPlatform] environment = {(passthrough ? "passthrough room" : "virtual room")}, stimulus profile = {MocapFigure.Profile}");
+        }
+
+        /// <summary>Demonstration only: the virtual room gets one soft-shadowed directional light so the realistic
+        /// character casts a real shadow on the floor. The controlled experiment leaves the lighting alone, because a
+        /// cast shadow's direction and shape would hand the participant information the other two representations lack.</summary>
+        void EnsureDemoShadowLight()
+        {
+            if(MocapFigure.Profile!=StimulusProfile.PassthroughDemo) return;
+            Light sun=null;
+            foreach(var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if(l.type==LightType.Directional && l.enabled && (!sun || l.intensity>sun.intensity)) sun=l;
+            if(!sun)
+            {
+                var go=new GameObject("Demonstration key light");
+                sun=go.AddComponent<Light>();
+                sun.type=LightType.Directional;
+                sun.intensity=1.05f;
+                sun.color=new Color(1f,.97f,.92f);
+            }
+            sun.shadows=LightShadows.Soft;
+            sun.shadowStrength=.62f;
+            sun.shadowBias=.02f;
+            sun.shadowNormalBias=.18f;
+            // High enough to read as overhead room lighting, angled so the shadow sits just behind the feet.
+            sun.transform.rotation=Quaternion.Euler(62f,28f,0f);
+            Debug.Log($"[SeatedPlatform] demonstration key light: {sun.name}, soft shadows at strength {sun.shadowStrength:0.00}");
+        }
+
+        void OpenStimulusInspector()
+        {
+            if(inspector) { Destroy(inspector.gameObject); inspector=null; XrInput.I.SetMap(InputMap.Menu); if(uiHost) uiHost.SetVisible(true); return; }
+            var rig=FindFirstObjectByType<OVRCameraRig>();
+            Transform headAnchor=rig && rig.centerEyeAnchor ? rig.centerEyeAnchor : participantCamera.transform;
+            if(uiHost) uiHost.SetVisible(false);
+            inspector=StimulusDiagnostics.Open(avatarPrefab,avatarRigAsset,participantCamera,headAnchor,ValidatedFloorY);
+            inspector.Closed+=()=>{ inspector=null; XrInput.I.SetMap(InputMap.Menu); if(uiHost) uiHost.SetVisible(true); };
+        }
+
+
         float validatedFloorY;
         bool hasValidatedFloor;
+        /// <summary>Floor height confirmed in the room setup step (0 until confirmed). Read by the stimulus inspector.</summary>
+        public float ValidatedFloorY => hasValidatedFloor ? validatedFloorY : 0f;
+        public bool HasValidatedFloor => hasValidatedFloor;
         void AddMenuCard(Transform parent,string objectName,float y,float height,Color color)
         {
             var card=NewUi<Image>(parent,objectName,new Vector2(0,y),new Vector2(880,height));

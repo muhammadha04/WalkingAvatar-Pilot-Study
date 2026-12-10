@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace WalkingEyeExperiment
 {
@@ -82,10 +84,14 @@ namespace WalkingEyeExperiment
             foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) { rb.isKinematic = true; rb.useGravity = false; }
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             foreach (var cc in go.GetComponentsInChildren<CharacterController>(true)) cc.enabled = false;
+            // Controlled experiment: no cast or received shadows from the scene light (the point-light and stick figures have
+            // none; a shadow's direction and shape would be extra information). The shared soft contact shadow of MocapFigure
+            // grounds all three. Passthrough demonstrations: real shadows.
+            bool realShadows = MocapFigure.Profile == StimulusProfile.PassthroughDemo;
             foreach (var renderer in go.GetComponentsInChildren<Renderer>(true))
             {
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                renderer.receiveShadows = true;
+                renderer.shadowCastingMode = realShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = realShadows;
             }
             // Nothing else may move the character: the recorded pose is the only driver.
             foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) mb.enabled = false;
@@ -214,6 +220,13 @@ namespace WalkingEyeExperiment
         /// <summary>Prepare for a clip: pick its subject's source rig and scale the character to that walker.</summary>
         public bool Prepare(MocapClipLibrary.Clip clip)
         {
+            if (clip.animation)
+            {
+                // Character animation (iClone / CC): the character plays its own clip; the joint data was baked from it.
+                current = null;
+                transform.localScale = baseScale;
+                return Valid && EnsureClipGraph(clip.animation);
+            }
             current = Valid && clip.HasRotations ? RigFor(clip.skeleton) : null;
             if (current == null) return false;
             // Same leg length as the recorded walker, so each recorded stride fits the character's legs exactly and the
@@ -232,6 +245,7 @@ namespace WalkingEyeExperiment
         /// </summary>
         public void SetPose(MocapClipLibrary.Clip clip, float t, Vector3 origin, Quaternion rotation, Vector3[] w)
         {
+            if (clip.animation) { PoseFromClip(clip, t, origin, rotation); return; }
             SetPose(clip, t, origin, rotation, w[MocapClipLibrary.Hips]);
             if (current == null || !matchRecordedSegments) return;
 
@@ -460,6 +474,60 @@ namespace WalkingEyeExperiment
                     tLUpper.rotation = Quaternion.AngleAxis(-armClearanceDeg, fwd) * tLUpper.rotation;
                 }
             }
+        }
+
+        // ---- Character animation playback (clips made in iClone / Character Creator) ----------------------------------
+        PlayableGraph clipGraph;
+        AnimationClipPlayable clipPlayable;
+        AnimationClip graphClip;
+
+        bool EnsureClipGraph(AnimationClip clip)
+        {
+            if (!animator || !clip) return false;
+            animator.enabled = true;
+            animator.runtimeAnimatorController = null;
+            animator.applyRootMotion = false;   // the clip's body motion moves the hips; the root stays where it is placed
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;   // the pose is sampled even when the renderers are off screen
+            if (clipGraph.IsValid() && graphClip == clip) return true;
+            if (clipGraph.IsValid()) clipGraph.Destroy();
+            clipGraph = PlayableGraph.Create("Guide clip " + clip.name);
+            clipGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var output = AnimationPlayableOutput.Create(clipGraph, "Animation", animator);
+            clipPlayable = AnimationClipPlayable.Create(clipGraph, clip);
+            clipPlayable.SetApplyFootIK(false);
+            output.SetSourcePlayable(clipPlayable);
+            clipGraph.Play();
+            graphClip = clip;
+            return true;
+        }
+
+        /// <summary>Root placement for a baked clip: world = origin + rotation * Rot(canonYaw) * (characterLocal - canonOffset).</summary>
+        public static void CanonicalRoot(MocapClipLibrary.ClipInfo info, Vector3 origin, Quaternion rotation, out Vector3 position, out Quaternion orientation)
+        {
+            orientation = rotation * Quaternion.Euler(0f, info.canonYawDeg, 0f);
+            position = origin - orientation * new Vector3(info.canonX, 0f, info.canonZ);
+        }
+
+        /// <summary>Sample the character's own clip at time t (s). Same evaluation as the editor bake, so the joints match.</summary>
+        public static void EvaluateClip(PlayableGraph graph, AnimationClipPlayable playable, float t)
+        {
+            playable.SetTime(t);
+            playable.SetTime(t);
+            graph.Evaluate(0f);
+        }
+
+        void PoseFromClip(MocapClipLibrary.Clip clip, float t, Vector3 origin, Quaternion rotation)
+        {
+            if (!EnsureClipGraph(clip.animation)) return;
+            CanonicalRoot(clip.info, origin, rotation, out var pos, out var rot);
+            transform.SetPositionAndRotation(pos, rot);
+            transform.localScale = baseScale;
+            EvaluateClip(clipGraph, clipPlayable, t);
+        }
+
+        void OnDestroy()
+        {
+            if (clipGraph.IsValid()) clipGraph.Destroy();
         }
     }
 }

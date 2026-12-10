@@ -1,0 +1,8 @@
+# Clips baked into the experiment (Experiment Integration > Bake Guide Motion). One clip name per line; '#' = comment.
+# Display character: the CC/iC Unity Tools (URP) build of HD Aaron. Joint data is sampled on this same character.
+character: Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab
+# Motion Director take L90c (validation candidate only - see IntegrationEvidence/motion_validation): left turn, its mirror, straight approach.
+Guide_L90c__TurnLeft90
+Guide_L90c__TurnRight90
+Guide_L90c__Straight
+Guide_L90c__StraightMirror

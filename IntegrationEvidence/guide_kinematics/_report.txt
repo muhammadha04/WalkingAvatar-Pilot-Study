@@ -1,0 +1,4 @@
+2026-12-07T01:26:57.3398071+02:00
+character Assets/GuideCharacter/Guide_L60.fbx avatar Guide_L60Avatar
+rest pose: ankle height 0.068 m, toe height 0.026 m, head height 1.609 m
+Guide_L90c: 1351 frames (22.50 s) from Guide_L90c.fbx

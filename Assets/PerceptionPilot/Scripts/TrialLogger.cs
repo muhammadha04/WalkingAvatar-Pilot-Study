@@ -18,7 +18,13 @@ namespace PerceptionPilot
             "t0_s","t0_is_pseudo","cutoff_ms","t_start_s","t_end_s","lead_in_s",
             "target_D_m","actual_D_m","actual_lateral_m",
             "resp_category","resp_has_angle","resp_angle_deg","correct","angle_error_deg","rt_s",
-            "stim_on_rt","cutoff_rt","response_rt","stim_on_utc","cutoff_utc","response_utc"
+            "stim_on_rt","cutoff_rt","response_rt","stim_on_utc","cutoff_utc","response_utc",
+            "animation_id","source_motion_id","is_mirrored","measured_turn_deg","t0_method","last_frame_rel_t0_ms","render_profile",
+            // Detection task. detection_rt_s is from stimulus onset to the A press; detection_rel_onset_ms places
+            // that press against the objective movement onset (negative = before it). direction_rt_s is measured
+            // separately, from the freeze to the thumbstick answer.
+            "detection_rt_s","detection_rel_onset_ms","direction_rt_s","trial_outcome","motion_validation_status",
+            "camera_x","camera_y","camera_z","camera_yaw_deg","camera_travel_m"
         };
 
         readonly StreamWriter _w;

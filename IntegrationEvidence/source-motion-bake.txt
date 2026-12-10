@@ -1,0 +1,41 @@
+2026-12-08T00:59:07.7606750+02:00
+character Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab avatar Guide_L60Avatar
+not selected CMU_16_17_L87_t2
+not selected CMU_16_18_L83_t2
+not selected LAFAN1_walk1_subject1_L83_t110
+not selected LAFAN1_walk1_subject1_S_t251__Straight
+not selected LAFAN1_walk1_subject5_L40_t112
+not selected LAFAN1_walk2_subject1_L26_t209
+not selected LAFAN1_walk2_subject1_R41_t109
+not selected LAFAN1_walk2_subject3_L106_t14
+not selected LAFAN1_walk2_subject3_L35_t172
+not selected LAFAN1_walk2_subject3_R90_t206
+not selected LAFAN1_walk2_subject4_L43_t88
+not selected LAFAN1_walk2_subject4_R100_t202
+not selected LAFAN1_walk2_subject4_R28_t134
+not selected LAFAN1_walk3_subject1_R52_t237
+not selected LAFAN1_walk3_subject2_S_t103__Straight
+not selected LAFAN1_walk3_subject4_L85_t230
+not selected LAFAN1_walk3_subject4_R78_t157
+not selected LAFAN1_walk4_subject1_L67_t115
+not selected LAFAN1_walk4_subject1_R101_t154
+rest ankle height 6.8 cm (bind pose)
+ground LAFAN1_walk1_subject1_L78_t20: stance ankle 5.9 cm -> lifted +0.9 cm -> 6.8 cm
+LAFAN1_walk1_subject1_L78_t20            TurnLeft60    5.10s  T0  2.60   turn  -64.2°  label from measurement; T0 from GuideOnsets.txt (-450 ms vs heading-rate rule)
+LAFAN1_walk1_subject1_S_t203__Straight   Straight      3.57s  T0  2.35*  turn   +1.2°  
+ground LAFAN1_walk1_subject5_L109_t10: stance ankle 8.4 cm -> lifted -1.6 cm -> 6.8 cm
+LAFAN1_walk1_subject5_L109_t10           TurnLeft90    4.50s  T0  2.00   turn  -90.0°  label from measurement; only 2.4 s of walking before T0 (trials want >= 2.6 s); T0 from GuideOnsets.txt (-433 ms vs heading-rate rule); only 2.0 s of walking before T0
+ground LAFAN1_walk2_subject4_L58_t155: stance ankle 7.5 cm -> lifted -0.7 cm -> 6.8 cm
+LAFAN1_walk2_subject4_L58_t155           TurnLeft30    4.50s  T0  2.00   turn  -39.0°  label from measurement; T0 from GuideOnsets.txt (-600 ms vs heading-rate rule); only 2.0 s of walking before T0
+ground LAFAN1_walk2_subject4_L80_t165: stance ankle 7.9 cm -> lifted -1.1 cm -> 6.8 cm
+LAFAN1_walk2_subject4_L80_t165           TurnLeft60    6.50s  T0  4.00   turn  -59.2°  label from measurement; T0 from GuideOnsets.txt (-767 ms vs heading-rate rule); turn overshoots by 15° before settling
+ground LAFAN1_walk3_subject2_R29_t88: stance ankle 8.2 cm -> lifted -1.4 cm -> 6.8 cm
+LAFAN1_walk3_subject2_R29_t88            TurnRight60   5.53s  T0  3.03   turn  +45.5°  label from measurement; T0 from GuideOnsets.txt (+383 ms vs heading-rate rule)
+ground LAFAN1_walk3_subject2_R96_t117: stance ankle 8.6 cm -> lifted -1.8 cm -> 6.8 cm
+LAFAN1_walk3_subject2_R96_t117           TurnRight90   4.67s  T0  2.17   turn  +88.9°  label from measurement; only 2.3 s of walking before T0 (trials want >= 2.6 s); T0 from GuideOnsets.txt (-133 ms vs heading-rate rule); only 2.2 s of walking before T0
+ground LAFAN1_walk3_subject4_S_t12__Straight: stance ankle 7.9 cm -> lifted -1.1 cm -> 6.8 cm
+LAFAN1_walk3_subject4_S_t12__Straight    Straight      3.57s  T0  2.35*  turn   -2.4°  
+ground LAFAN1_walk3_subject4_S_t45__Straight: stance ankle 8.1 cm -> lifted -1.4 cm -> 6.8 cm
+LAFAN1_walk3_subject4_S_t45__Straight    Straight      3.57s  T0  2.35*  turn   -1.7°  
+character prefab Assets/GuideCharacterCC/Prefabs/GuideCharacter.prefab (6 prop object(s) switched off)
+BAKE OK: 9 clips -> Assets/ExperimentIntegration/Resources/SourceMotion; MotionSource = SourceMotion

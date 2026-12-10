@@ -30,11 +30,22 @@ namespace WalkingEyeExperiment
         public bool useConfirmedFloor;
         public float confirmedFloorY;
         public float cutoffDistance = 4f;
+        [Tooltip("Internal only: replay the old fixed temporal-occlusion task instead of the detection task.")]
+        public bool developerFixedCutoff = false;
+        [Tooltip("Development and practice testing: run even when a condition rests on placeholder motion. Every row is then stamped unvalidated. A formal participant session must have this off.")]
+        public bool developmentMode = true;
+        [Tooltip("Distance held behind the leader, in metres.")]
+        public float followDistance = 2f;
+        readonly ExperimentStateMachine state = new ExperimentStateMachine();
+        public ExperimentStateMachine State => state;
+        LeaderFollowCamera follow;
+        UI.ParticipantResponseUI responseUI;
         [Tooltip("Straight walks stop this far before the T junction at T0.")]
         public float straightStopBeforeJunction = .75f;
         public float leadInSeconds = 2f;
         public float leadInJitter = .4f;
-        public int repetitions = 2;
+        [Tooltip("Repetitions per condition per representation. 3 x 8 x 6 = 144 trials.")]
+        public int repetitions = 6;
         [Tooltip("Practice trials; capped to one per available maneuver when maneuvers are missing.")]
         public int practiceTrials = 9;
         public int catchTrialsPerSubBlock = 2;
@@ -45,13 +56,23 @@ namespace WalkingEyeExperiment
         public bool IsRunning { get; private set; }
         public event Action Finished;
 
+        /// <summary>The eight movement conditions of the detection protocol. Straight is deliberately absent: the
+        /// participant answers with one of four directions, and there is no "no change" answer.</summary>
+        public static readonly ManeuverType[] DetectionConditions = {
+            ManeuverType.TurnLeft30, ManeuverType.TurnLeft60, ManeuverType.TurnLeft90,
+            ManeuverType.TurnRight30, ManeuverType.TurnRight60, ManeuverType.TurnRight90,
+            ManeuverType.StairsUp, ManeuverType.StairsDown
+        };
+
         readonly ManeuverType[] maneuvers = {
             ManeuverType.Straight,
             ManeuverType.TurnLeft30, ManeuverType.TurnLeft60, ManeuverType.TurnLeft90,
             ManeuverType.TurnRight30, ManeuverType.TurnRight60, ManeuverType.TurnRight90,
             ManeuverType.StairsUp, ManeuverType.StairsDown
         };
-        readonly int[] cutoffs = { -500, -250, 0 };
+        // Occlusion times relative to the trajectory-change onset T0: three before it (anticipation) and one after it
+        // (post-onset comparison). The figure is hidden after the frame at exactly this clip time; nothing is interpolated past it.
+        readonly int[] cutoffs = { -600, -300, -100, 400 };
         // The main experiment presents each of the three appearances under simulated RP.
         // Appearance order rotates across participants; full vision is a practice condition only.
         static readonly int[] AppearanceOrder = { 0, 1, 2 };
@@ -111,6 +132,16 @@ namespace WalkingEyeExperiment
             if (session != null) StopCoroutine(session);
             if (!response) response = GetComponent<ResponseCollector>() ?? gameObject.AddComponent<ResponseCollector>();
             response.rayOrigin = rightController;
+            // Drive the XR rig origin, never the camera, so headset tracking is untouched.
+            if (!follow) follow = gameObject.AddComponent<LeaderFollowCamera>();
+            follow.followDistance = followDistance;
+            var camRig = FindFirstObjectByType<OVRCameraRig>();
+            Transform rigRoot = camRig ? camRig.transform
+                : participantCamera && participantCamera.transform.parent ? participantCamera.transform.parent.root
+                : null;
+            follow.Attach(rigRoot);
+            if (!rigRoot) Debug.LogWarning("[Pilot] no XR rig found; the camera will not follow the leader.");
+            if (!responseUI) responseUI = UI.ParticipantResponseUI.Create(head, participantCamera);
             if (!response.line)
             {
                 var rayObject = new GameObject("Perception Pilot Response Ray");
@@ -128,6 +159,8 @@ namespace WalkingEyeExperiment
 
         public void StopSession()
         {
+            if (responseUI) responseUI.SetVisible(false);
+            if (follow) follow.EndTrial();
             if (session != null) StopCoroutine(session);
             session = null; IsRunning = false;
             if (response != null) response.Cancel();
@@ -157,6 +190,20 @@ namespace WalkingEyeExperiment
                 yield break;
             }
 
+            // Placeholder motion may be used while the library is being built, but never in a formal session.
+            var validation = MotionValidation.Check(library, developerFixedCutoff ? maneuvers : DetectionConditions);
+            if (!validation.FormalSessionAllowed)
+            {
+                if (!developmentMode)
+                {
+                    MakePrompt("This session cannot start.\n\n<size=70%>" + validation.Summary() +
+                               "\nTurn on development mode to test with placeholder motion.</size>");
+                    Debug.LogError("[Pilot] formal session refused: " + validation.Summary());
+                    yield break;
+                }
+                Debug.LogWarning("[Pilot] DEVELOPMENT MODE — " + validation.Summary() + " Rows are stamped unvalidated.");
+            }
+
             IsRunning = true;
             seed = participantNumber * 7919;
             rng = new System.Random(seed);
@@ -174,7 +221,11 @@ namespace WalkingEyeExperiment
                 researchRecordingStarted = researchLogger.Recording;
             }
 
+            state.Reset();
+            state.To(ExperimentState.Calibration);
             yield return CalibrateStand();
+            state.To(ExperimentState.Instructions);
+            state.To(ExperimentState.Practice);
             yield return RunIntroductionBlock();
             int mainCount = 0;
             foreach (var b in blocks) if (!b.practice) mainCount++;
@@ -200,6 +251,7 @@ namespace WalkingEyeExperiment
             }
 
             HideAvatar();
+            state.To(ExperimentState.Completion);
             MakePrompt("Finished — thank you!\n\n" + Key("LEFT Y") + " back to menu");
             if (trialLog != null) { trialLog.Dispose(); trialLog = null; }
             if (researchRecordingStarted && researchLogger) researchLogger.StopRecording();
@@ -225,14 +277,13 @@ namespace WalkingEyeExperiment
         {
             // Unscored demonstrations show the three walking appearances with the tunnel off.
             SetField(false);
-            var introManeuvers = AvailableManeuvers(library, new[] {
-                ManeuverType.Straight,
-                ManeuverType.TurnLeft30, ManeuverType.TurnLeft60, ManeuverType.TurnLeft90,
-                ManeuverType.TurnRight30, ManeuverType.TurnRight60, ManeuverType.TurnRight90
-            });
+            // Only conditions the participant can actually answer. Straight used to be in here, and since the
+            // four-way scheme has no "straight" answer, those trials were unanswerable: a correct response was
+            // scored wrong.
+            var introManeuvers = AvailableManeuvers(library, DetectionConditions);
             if (introManeuvers.Count == 0)
             {
-                MakePrompt("No straight or turning clips are available for the introduction.");
+                MakePrompt("No clips are available for the introduction.");
                 yield break;
             }
 
@@ -250,12 +301,13 @@ namespace WalkingEyeExperiment
                 float endTime = Mathf.Min(clip.Duration - clip.T0, Mathf.Max(1.25f, startTime + 2.5f));
                 if (endTime <= startTime + .25f) endTime = clip.Duration - clip.T0;
                 clip.Sample(clip.T0 + startTime, poseBuffer);
-                float groundOffset = floorY + clip.info.startLevel - Mathf.Min(poseBuffer[MocapClipLibrary.LToe].y, poseBuffer[MocapClipLibrary.RToe].y);
+                float groundOffset = GroundOffset(clip);
                 clip.Sample(clip.T0, poseBuffer);
                 Vector3 atTurn = poseBuffer[MocapClipLibrary.Hips];
                 Quaternion rotation = Quaternion.LookRotation(standForward, Vector3.up);
                 Vector3 target = ManeuverAnchor(maneuver, standPosition, standForward);
                 Vector3 origin = target - rotation * new Vector3(atTurn.x, 0f, atTurn.z) + Vector3.up * groundOffset;
+                figure.GroundY = floorY + clip.info.startLevel;
 
                 figure.SetMode(appearances[i]);
                 MakePrompt("");
@@ -273,8 +325,10 @@ namespace WalkingEyeExperiment
                 Vector3 lastShown = worldBuffer[MocapClipLibrary.Hips];
                 HideAvatar();
                 lastShown.y = floorY;
-                MakePrompt($"{names[i]}\n\nWhich way was the walker going?\n\n" + Key("←") + " left    " + Key("↑") + " straight    " + Key("→") + " right");
-                yield return WaitForResponse(lastShown);
+                // A demonstration, not a scored trial: it shows what each representation looks like and nothing
+                // more. Practice with real responses follows, through the same trial loop as the session itself.
+                MakePrompt($"{names[i]}\n\n<size=70%>" + Key("A") + " continue</size>");
+                yield return WaitForTrigger();
                 MakePrompt("");
             }
             SetField(false);
@@ -315,6 +369,8 @@ namespace WalkingEyeExperiment
         IEnumerator RunTrial(Block block, int indexInBlock, int blockIndex)
         {
             Trial trial = block.trials[indexInBlock];
+            if (!state.To(ExperimentState.TrialPreparation) && !state.RecoverToTrialStart())
+            { state.Abort("the trial loop could not be restarted"); IsRunning = false; yield break; }
             trialNumber++;
             var avatarMode = AppearanceForCondition(block.condition);
             bool simulatedRp = block.simulatedRp;
@@ -325,60 +381,112 @@ namespace WalkingEyeExperiment
 
             // Times are relative to the clip's T0 (maneuver onset).
             var clip = trial.clip;
+            // Detection task: the stimulus runs from the start of the recording to its end, and the participant's
+            // A press ends it. There is no cutoff. (The fixed-occlusion window is kept behind developerFixedCutoff
+            // for the older internal workflow.)
             float cutoffTime = trial.catchTrial ? 0f : trial.cutoffMs / 1000f;
-            float wantedStart = cutoffTime - leadInSeconds - (float)rng.NextDouble() * leadInJitter;
-            float startTime = Mathf.Max(wantedStart, -clip.T0);                       // never before the recording starts
-            float endTime = trial.catchTrial ? Mathf.Min(1.5f, clip.Duration - clip.T0) : cutoffTime;
-            if (startTime > wantedStart + 1e-3f) Debug.LogWarning($"[Pilot] {clip.info.id}: lead-in shortened to {cutoffTime - startTime:0.00} s");
+            float startTime, endTime;
+            if (developerFixedCutoff)
+            {
+                float wantedStart = cutoffTime - leadInSeconds - (float)rng.NextDouble() * leadInJitter;
+                startTime = Mathf.Max(wantedStart, -clip.T0);
+                endTime = trial.catchTrial ? Mathf.Min(1.5f, clip.Duration - clip.T0) : cutoffTime;
+                if (startTime > wantedStart + 1e-3f) Debug.LogWarning($"[Pilot] {clip.info.id}: lead-in shortened to {cutoffTime - startTime:0.00} s");
+            }
+            else
+            {
+                startTime = -clip.T0;                        // the first recorded frame
+                endTime = clip.Duration - clip.T0;           // the last
+            }
 
             // Anchor turns at the physical T. For a pre-turn cutoff, its recorded root is
             // naturally still before the junction; the change of path begins at the junction.
             clip.Sample(clip.T0 + startTime, poseBuffer);
-            float groundOffset = floorY + clip.info.startLevel - Mathf.Min(poseBuffer[MocapClipLibrary.LToe].y, poseBuffer[MocapClipLibrary.RToe].y);
+            float groundOffset = GroundOffset(clip);
             Quaternion baseRotation = Quaternion.LookRotation(standForward, Vector3.up);
             clip.Sample(clip.T0, poseBuffer);
             Vector3 atTurn = poseBuffer[MocapClipLibrary.Hips];
             Vector3 target = ManeuverAnchor(trial.maneuver, standPosition, standForward);
             Vector3 origin = target - baseRotation * new Vector3(atTurn.x, 0f, atTurn.z) + Vector3.up * groundOffset;
+            figure.GroundY = floorY + clip.info.startLevel;
 
             if (trialNumber > 1) yield return new WaitForSeconds(.35f);
             if (researchLogger && researchLogger.Recording)
             {
                 researchLogger.avatar = avatarRoot;
-                string condition = AppearanceLabel(avatarMode) + "|" + (simulatedRp ? "SimulatedRP" : "Full") + "|mocap_cmu|" + trial.maneuver;
+                string condition = AppearanceLabel(avatarMode) + "|" + (simulatedRp ? "SimulatedRP" : "Full") + "|" + MocapClipLibrary.Folder + "|" + trial.maneuver;
                 researchLogger.BeginTrial($"P{participantNumber:D3}_T{trialNumber:D4}", condition, clip.info.id,
                     trial.catchTrial ? -1f : trial.cutoffMs / 1000f, ManeuverInfo.Category(trial.maneuver).ToString());
             }
 
             avatarRoot.gameObject.SetActive(true);
             ApplyPose(clip, startTime, origin, baseRotation);
+            // The axis the leader is walking on at the first frame shown. The camera is tied to this and nothing else.
+            Vector3 leaderStart = worldBuffer[MocapClipLibrary.Hips];
+            if (follow) follow.BeginTrial(baseRotation * Vector3.forward, leaderStart);
+            state.To(ExperimentState.MotionPlayback);
             double stimOn = Time.realtimeSinceStartupAsDouble;
             string stimUtc = DateTime.UtcNow.ToString("o");
             float startRt = Time.unscaledTime;
             float shownTime = startTime;
+            bool detected = false;
             while (true)
             {
                 float sourceTime = startTime + (Time.unscaledTime - startRt);
-                if (sourceTime >= endTime) { shownTime = endTime; ApplyPose(clip, endTime, origin, baseRotation); break; }
-                shownTime = sourceTime;
-                ApplyPose(clip, sourceTime, origin, baseRotation);
+                bool ended = sourceTime >= endTime;
+                shownTime = ended ? endTime : sourceTime;
+                ApplyPose(clip, shownTime, origin, baseRotation);
+                if (follow) follow.Follow(worldBuffer[MocapClipLibrary.Hips], Time.unscaledDeltaTime);
+                // A ends the trial the moment it is pressed; the avatar and the camera stop in the same frame.
+                if (!developerFixedCutoff && XrInput.I.DetectPressed) { detected = true; break; }
+                if (ended) break;
                 yield return null;
             }
-            yield return new WaitForEndOfFrame();
+            if (follow) follow.Freeze();
+            // Detection and Freeze are only reached when the participant actually pressed. A clip that simply ran
+            // out stays in MotionPlayback and ends as a missing response.
+            if (detected) { state.To(ExperimentState.Detection); state.To(ExperimentState.Freeze); }
             double cutoffRt = Time.realtimeSinceStartupAsDouble;
             string cutoffUtc = DateTime.UtcNow.ToString("o");
-            HideAvatar();
+            // The avatar stays visible and frozen. Hiding it was the occlusion task; this one does not hide it.
+            if (developerFixedCutoff) HideAvatar();
+            float detectionRelToOnsetMs = detected ? Mathf.Round(shownTime * 1000f) : float.NaN;
+            double detectionRt = detected ? cutoffRt : double.NaN;
+            Vector3 camPos; Quaternion camRot;
+            if (follow) follow.Sample(out camPos, out camRot); else { camPos = Vector3.zero; camRot = Quaternion.identity; }
 
             // Last shown position: the recorded root over the ground it was walking on.
             Vector3 lastShown = worldBuffer[MocapClipLibrary.Hips];
             lastShown.y = Mathf.Min(worldBuffer[MocapClipLibrary.LToe].y, worldBuffer[MocapClipLibrary.RToe].y);
-            MakePrompt("Which way was the walker going?\n\n" + Key("←") + " left    " + Key("↑") + " straight    " + Key("→") + " right\n" +
-                       Key("A") + " stairs up    " + Key("B") + " stairs down\n<size=70%><color=#9FB3C4>right stick, or point at the floor and pull the trigger</color></size>");
-            _respReady = false;
-            response.Begin(lastShown, standForward, floorY, r => { responseResult = r; _respReady = true; });
-            while (!_respReady) yield return null;
-            double responseRt = Time.realtimeSinceStartupAsDouble;
-            string responseUtc = DateTime.UtcNow.ToString("o");
+            double responseRt; string responseUtc;
+            if (detected)
+            {
+                state.To(ExperimentState.DirectionSelection);
+                MakePrompt("");
+                if (responseUI) responseUI.SetVisible(true);
+                _respReady = false;
+                response.Begin(lastShown, standForward, floorY, r => { responseResult = r; _respReady = true; });
+                while (!_respReady) yield return null;
+                responseRt = Time.realtimeSinceStartupAsDouble;
+                responseUtc = DateTime.UtcNow.ToString("o");
+                // Light the chosen direction briefly: acknowledgement, not a confirmation step.
+                if (responseUI)
+                {
+                    responseUI.ShowChosen(DirectionOf(responseResult.category));
+                    yield return new WaitForSecondsRealtime(.22f);
+                    responseUI.SetVisible(false);
+                }
+                state.EndTrial(TrialOutcome.Answered);
+            }
+            else
+            {
+                // The clip ran out before the participant pressed. Recorded as a missing response, never dropped.
+                responseResult = default;
+                responseRt = double.NaN; responseUtc = "";
+                state.EndTrial(TrialOutcome.MissingResponse);
+            }
+            HideAvatar();
+            if (follow) follow.EndTrial();
             if (researchLogger && researchLogger.Recording) researchLogger.RecordResponse(responseResult.category.ToString());
 
             float trueAngle = ManeuverInfo.TrueAngle(trial.maneuver);
@@ -393,13 +501,22 @@ namespace WalkingEyeExperiment
             if (trialLog != null)
                 trialLog.Write(participantNumber, seed, blockIndex, block.label,
                     AppearanceLabel(avatarMode), simulatedRp ? "SimulatedRP" : "Full",
-                    indexInBlock + 1, trialNumber, trial.practice, trial.catchTrial, "mocap_cmu",
+                    indexInBlock + 1, trialNumber, trial.practice, trial.catchTrial, MocapClipLibrary.Folder,
                     trial.maneuver.ToString(), ManeuverInfo.Category(trial.maneuver).ToString(), trueAngle,
-                    clip.info.id + (clip.Spliced.Length > 0 ? " [lead-in " + clip.Spliced + "]" : ""), "CMU" + clip.info.subject, clip.info.trial, clip.T0, clip.info.t0IsPseudo,
+                    clip.info.id + (clip.Spliced.Length > 0 ? " [lead-in " + clip.Spliced + "]" : ""), clip.animation ? "iClone" : "CMU" + clip.info.subject, clip.info.trial, clip.T0, clip.info.t0IsPseudo,
                     trial.catchTrial ? "full" : trial.cutoffMs, clip.T0 + startTime, clip.T0 + endTime, cutoffTime - startTime,
                     Vector3.Dot(target - standPosition, standForward), actualD, actualLateral, responseResult.category.ToString(), responseResult.hasAngle,
                     responseResult.angleDeg, correct, angleError, responseResult.rtSeconds,
-                    stimOn, cutoffRt, responseRt, stimUtc, cutoffUtc, responseUtc);
+                    stimOn, cutoffRt, responseRt, stimUtc, cutoffUtc, responseUtc,
+                    // Provenance and occlusion: animation id, the independent recording it comes from, mirrored or not,
+                    // measured turn, how T0 was found, the clip time of the last frame shown (rel. T0), rendering profile.
+                    clip.info.id, string.IsNullOrEmpty(clip.info.sourceTake) ? clip.info.trial : clip.info.sourceTake, clip.info.mirrored,
+                    clip.info.measuredTurnDeg, clip.info.t0Method, Mathf.Round(shownTime * 1000f), MocapFigure.Profile.ToString(),
+                    // Detection task: when they pressed, how that sits against the objective onset, how long the
+                    // direction answer then took, and where the camera was when everything froze.
+                    detected ? cutoffRt - stimOn : double.NaN, detectionRelToOnsetMs, responseResult.rtSeconds,
+                    state.LastOutcome.ToString(), clip.info.validated ? "validated" : "unvalidated",
+                    camPos.x, camPos.y, camPos.z, camRot.eulerAngles.y, follow ? follow.TravelledAlongAxis : float.NaN);
 
             if (trial.practice)
             {
@@ -413,6 +530,16 @@ namespace WalkingEyeExperiment
 
         bool _respReady;
 
+        /// <summary>
+        /// Height that puts the clip's ground on the detected floor. Character clips (iClone) carry their own ground (y = 0,
+        /// where the shoe soles stand): the toe joint sits ~2.5 cm above it inside the shoe, so aligning the lowest toe joint
+        /// with the floor would sink the realistic character's shoes into it. CMU joint data keeps the earlier rule
+        /// (lowest toe joint of the first shown frame on the floor). poseBuffer must hold that first frame.
+        /// </summary>
+        float GroundOffset(MocapClipLibrary.Clip clip)
+            => clip.animation ? floorY + clip.info.startLevel
+                              : floorY + clip.info.startLevel - Mathf.Min(poseBuffer[MocapClipLibrary.LToe].y, poseBuffer[MocapClipLibrary.RToe].y);
+
         Vector3 ManeuverAnchor(ManeuverType maneuver, Vector3 start, Vector3 forward)
         {
             Vector3 junction = corridorTJunction ? corridorTJunction.position : start + forward * cutoffDistance;
@@ -425,13 +552,9 @@ namespace WalkingEyeExperiment
         IEnumerator WaitForTrigger()
         {
             yield return null;
-            while (!OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch))
-            {
-#if ENABLE_INPUT_SYSTEM
-                if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.spaceKey.wasPressedThisFrame) break;
-#endif
-                yield return null;
-            }
+            // A on the right controller, or Space in Play Mode. OVRInput used to be read here and never fired
+            // on the headset, because this project has no Oculus XR plugin.
+            while (!XrInput.I.AnyContinue) yield return null;
             yield return null;
         }
 
@@ -451,7 +574,7 @@ namespace WalkingEyeExperiment
         };
 
         /// <summary>Trial counts of the design with the clips that exist (used by the setup menu).</summary>
-        public static string DescribeDesign(int repetitions = 2, int cutoffCount = 3, int conditions = 3, int subBlocks = 2, int catchPerSubBlock = 2, int practice = 9)
+        public static string DescribeDesign(int repetitions = 2, int cutoffCount = 4, int conditions = 3, int subBlocks = 2, int catchPerSubBlock = 2, int practice = 9)
         {
             var lib = MocapClipLibrary.Load();
             var available = AvailableManeuvers(lib, AllManeuvers);
@@ -488,8 +611,9 @@ namespace WalkingEyeExperiment
 
         List<Block> BuildDesign()
         {
-            var available = AvailableManeuvers(library, maneuvers);
-            foreach (var m in maneuvers)
+            var conditionSet = developerFixedCutoff ? maneuvers : DetectionConditions;
+            var available = AvailableManeuvers(library, conditionSet);
+            foreach (var m in conditionSet)
                 if (!library.Has(m)) Debug.LogWarning("[Pilot] No verified recorded clip for " + m + " — left out of this session.");
             var blocks = new List<Block>();
             var practiceItems = new List<Trial>();
@@ -516,7 +640,11 @@ namespace WalkingEyeExperiment
                     var clips = library.For(maneuver);
                     int next = rng.Next(clips.Count);
                     var cells = new List<int>();
-                    foreach (int cutoff in cutoffs) for (int r = 0; r < repetitions; r++) cells.Add(cutoff);
+                    if (developerFixedCutoff)
+                        foreach (int cutoff in cutoffs) for (int r = 0; r < repetitions; r++) cells.Add(cutoff);
+                    else
+                        // Detection task: no cutoffs, so a cell is simply one repetition of this condition.
+                        for (int r = 0; r < repetitions; r++) cells.Add(0);
                     Shuffle(cells);
                     foreach (int cutoff in cells) trials.Add(new Trial { maneuver = maneuver, cutoffMs = cutoff, clip = clips[next++ % clips.Count] });
                 }
@@ -600,6 +728,18 @@ namespace WalkingEyeExperiment
             }
             if (promptText) promptText.text = value;
             if (promptPanel) promptPanel.enabled = !string.IsNullOrEmpty(value);
+        }
+
+        static ResponseDirection DirectionOf(ResponseCategory c)
+        {
+            switch (c)
+            {
+                case ResponseCategory.Left: return ResponseDirection.Left;
+                case ResponseCategory.Right: return ResponseDirection.Right;
+                case ResponseCategory.StairsUp: return ResponseDirection.Up;
+                case ResponseCategory.StairsDown: return ResponseDirection.Down;
+                default: return ResponseDirection.None;
+            }
         }
 
         IEnumerator WaitForResponse(Vector3 origin)

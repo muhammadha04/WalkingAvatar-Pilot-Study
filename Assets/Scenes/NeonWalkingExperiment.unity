@@ -5749,8 +5749,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f43bb2d5f36f7d44824bec0891f2bf4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WalkingEyeExperiment.SeatedWalkingPlatform
-  avatarPrefab: {fileID: 7202182437300284794, guid: 9ab8f0e1d75d1b24a93c498c4dea873e, type: 3}
-  avatarRigAsset: {fileID: 9000000, guid: 54030af930c8fe84dbbd1a15f81fd98b, type: 3}
+  avatarPrefab: {fileID: 7918103932511580708, guid: a91dbd7a93b73b546b6f60f4bcd3fa30, type: 3}
+  avatarRigAsset: {fileID: 9000000, guid: 549bb54ca8791b342bb57113fea8b4a7, type: 3}
   animationController: {fileID: 9100000, guid: 53fc2ff5c20904c42858a44cd3716f4a, type: 2}
   kevinWalkClip: {fileID: 3094330708855449807, guid: c133e3c197c12e04a9dd23bd0966910f, type: 3}
   participantCamera: {fileID: 1616642655}

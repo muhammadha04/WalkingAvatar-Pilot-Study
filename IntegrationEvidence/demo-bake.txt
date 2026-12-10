@@ -1,0 +1,49 @@
+2026-12-08T14:10:01.8770454+02:00
+character Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab avatar Guide_L60Avatar
+clip selection Assets/GuideCharacter/GuideClipsDemo.txt: 16 clip(s) listed
+not selected Guide_L60b__StraightMirror
+not selected Guide_L60b__TurnRight30
+not selected Guide_L60b__Straight
+not selected Guide_L60b__TurnLeft30
+not selected Guide_L60c__StraightMirror
+not selected Guide_L60c__TurnLeft90
+not selected Guide_L60c__Straight
+not selected Guide_L60c__TurnRight90
+not selected Guide_L60d__StraightMirror
+not selected Guide_L60d__Straight
+not selected Guide_L60e__StraightMirror
+not selected Guide_L60e__Straight
+not selected Guide_L60f__StraightMirror
+not selected Guide_L60f__TurnLeft60
+not selected Guide_L60f__Straight
+not selected Guide_L60f__TurnRight60
+not selected Guide_L90__StraightMirror
+not selected Guide_L90__Straight
+not selected Guide_L90b__StraightMirror
+not selected Guide_L90b__TurnLeft90
+not selected Guide_L90b__Straight
+not selected Guide_L90b__TurnRight90
+not selected Guide_R30__StraightMirror
+not selected Guide_R30__TurnRight60
+not selected Guide_R30__Straight
+not selected Guide_R30__TurnLeft60
+not selected Guide_R30b__StraightMirror
+not selected Guide_R30b__Straight
+Guide_L60__StraightMirror          Straight      4.40s  T0  3.20*  turn   -2.7°  rise +0.01 m  approach drifts 0.64 m sideways in the 3 s before T0
+Guide_L60__TurnLeft60              TurnLeft60    6.96s  T0  3.93   turn  -65.9°  rise +0.01 m  approach drifts 0.43 m sideways in the 3 s before T0
+Guide_L60__Straight                Straight      4.40s  T0  3.20*  turn   +2.7°  rise +0.01 m  approach drifts 0.64 m sideways in the 3 s before T0
+Guide_L60__TurnRight60             TurnRight60   6.96s  T0  3.93   turn  +65.9°  rise +0.01 m  approach drifts 0.43 m sideways in the 3 s before T0
+Guide_L60d__TurnRight30            TurnRight30   5.95s  T0  3.58   turn  +35.1°  rise +0.00 m  approach drifts 1.00 m sideways in the 3 s before T0
+Guide_L60d__TurnLeft30             TurnLeft30    5.95s  T0  3.58   turn  -35.1°  rise +0.00 m  approach drifts 1.00 m sideways in the 3 s before T0
+Guide_L60e__TurnLeft60             TurnLeft60   10.91s  T0  4.00   turn  -60.9°  rise +0.00 m  turn overshoots by 14° before settling
+Guide_L60e__TurnRight60            TurnRight60  10.91s  T0  3.98   turn  +61.0°  rise +0.00 m  turn overshoots by 14° before settling
+Guide_L90__TurnLeft90              TurnLeft90    7.49s  T0  3.68   turn -103.5°  rise -0.01 m  approach drifts 0.98 m sideways in the 3 s before T0; turn overshoots by 40° before settling
+Guide_L90__TurnRight90             TurnRight90   7.49s  T0  3.63   turn +102.8°  rise -0.01 m  approach drifts 1.01 m sideways in the 3 s before T0; turn overshoots by 41° before settling
+Guide_L90c__StraightMirror         Straight      4.40s  T0  3.20*  turn   +0.2°  rise +0.00 m  
+Guide_L90c__TurnLeft90             TurnLeft90   11.28s  T0  3.68   turn  -90.6°  rise +0.00 m  T0 from GuideOnsets.txt (-317 ms vs heading-rate rule)
+Guide_L90c__Straight               Straight      4.40s  T0  3.20*  turn   -0.2°  rise +0.00 m  
+Guide_L90c__TurnRight90            TurnRight90  11.28s  T0  3.68   turn  +90.6°  rise +0.00 m  T0 from GuideOnsets.txt (-300 ms vs heading-rate rule)
+Guide_R30b__TurnRight30            TurnRight30   5.32s  T0  4.13   turn  +18.3°  rise +0.00 m  
+Guide_R30b__TurnLeft30             TurnLeft30    5.32s  T0  4.13   turn  -18.3°  rise +0.00 m  
+character prefab Assets/GuideCharacterCC/Prefabs/GuideCharacter.prefab (6 prop object(s) switched off)
+BAKE OK: 16 clips -> Assets/ExperimentIntegration/Resources/DemoMotion; MotionSource = DemoMotion

@@ -45,12 +45,26 @@ namespace WalkingEyeExperiment.Editor
             foreach (var line in arg.Split('\n')) Run(line.Trim());
         }
 
-        /// <summary>"setavatar=female|eric": sets the experiment's realistic avatar in the open scene and saves the scene.</summary>
+        /// <summary>"setavatar=female|eric|guide|Assets/...": sets the experiment's realistic avatar in the open scene and saves the scene.</summary>
         static void SetSceneAvatar(string which)
         {
-            string prefabPath = which == "female" ? FemalePrefab : AvatarPath, rigPath = which == "female" ? FemaleRig : AvatarPath;
+            string prefabPath = which == "female" ? FemalePrefab : which.StartsWith("Assets/") ? which : AvatarPath;
+            string rigPath = which == "female" ? FemaleRig : which.StartsWith("Assets/") ? which : AvatarPath;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
             var rig = AssetDatabase.LoadAllAssetsAtPath(rigPath).OfType<Avatar>().FirstOrDefault(a => a && a.isHuman);
+            if (!rig && prefab)
+            {
+                // A prefab (e.g. the CC/iC Unity Tools build): its Animator's humanoid Avatar.
+                var anim = prefab.GetComponentInChildren<Animator>();
+                if (anim && anim.avatar && anim.avatar.isHuman) rig = anim.avatar;
+            }
+            if (which == "guide")
+            {
+                // The baked iClone character (Resources/<MotionSource>/clips.asset): its prefab and humanoid Avatar.
+                MocapClipLibrary.ClearCache(); MocapClipLibrary.Load();
+                var gs = MocapClipLibrary.ClipSet;
+                prefab = gs ? gs.character : null; rig = gs ? gs.avatar : null;
+            }
             var platform = UnityEngine.Object.FindFirstObjectByType<SeatedWalkingPlatform>(FindObjectsInactive.Include);
             string msg;
             if (!prefab || !rig || !platform) msg = $"setavatar FAILED prefab={(bool)prefab} rig={(bool)rig} platform={(bool)platform}";
@@ -101,6 +115,14 @@ namespace WalkingEyeExperiment.Editor
         static void Run(string clipId)
         {
             if (clipId.StartsWith("setavatar=")) { SetSceneAvatar(clipId.Substring(10)); return; }
+            if (clipId.StartsWith("bakeguide="))
+            {
+                string rep;
+                try { rep = GuideMotionBaker.Bake(clipId.Substring(10)); } catch (Exception e) { rep = "BAKE ERROR " + e; }
+                Directory.CreateDirectory(OutDir);
+                File.AppendAllText(Path.Combine(OutDir, "result.txt"), DateTime.Now.ToString("o") + " bakeguide\n" + rep + "\n");
+                return;
+            }
             if (clipId.StartsWith("ui=")) { RenderUi(clipId.Substring(3)); return; }
             var log = new System.Text.StringBuilder();
             Directory.CreateDirectory(OutDir);
@@ -117,10 +139,25 @@ namespace WalkingEyeExperiment.Editor
                 string wantClip = Arg("clip", "Straight_69_01");
                 var clip = lib.Clips.FirstOrDefault(c => c.info.id == wantClip) ?? lib.Clips[0];
                 log.AppendLine("clip " + clip.info.id);
-                string prefabPath = Arg("avatar", "eric") == "female" ? FemalePrefab : AvatarPath;
-                string rigPath = Arg("avatar", "eric") == "female" ? FemaleRig : AvatarPath;
+                string which = Arg("avatar", "eric");
+                MocapClipLibrary.ClearCache(); MocapClipLibrary.Load();
+                var guideSet = MocapClipLibrary.ClipSet;
+                string guidePath = which == "guide" && guideSet && guideSet.character ? AssetDatabase.GetAssetPath(guideSet.character) : null;
+                string prefabPath = guidePath ?? (which == "female" ? FemalePrefab : AvatarPath);
+                string rigPath = guidePath ?? (which == "female" ? FemaleRig : AvatarPath);
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
                 var rig = AssetDatabase.LoadAllAssetsAtPath(rigPath).OfType<Avatar>().FirstOrDefault(a => a && a.isHuman);
+                if (guidePath != null && guideSet.avatar) rig = guideSet.avatar;   // the character prefab is a variant; its Avatar lives in the model
+                // prefab=<asset path>: render another character prefab (e.g. the CC/iC Unity Tools build) with its own humanoid Avatar.
+                string overridePrefab = Arg("prefab", "");
+                if (overridePrefab.Length > 0)
+                {
+                    prefab = AssetDatabase.LoadAssetAtPath<GameObject>(overridePrefab);
+                    var anim = prefab ? prefab.GetComponentInChildren<Animator>() : null;
+                    if (anim && anim.avatar && anim.avatar.isHuman) rig = anim.avatar;
+                    prefabPath = overridePrefab;
+                }
+                drawDots = Arg("dots", "1") != "0";
                 log.AppendLine($"avatar {prefabPath} rig {(rig ? rig.name : "none")}");
                 tag = Arg("tag", "pose");
                 var driver = MocapAvatarDriver.Create(prefab, rig);
@@ -198,6 +235,7 @@ namespace WalkingEyeExperiment.Editor
             return list;
         }
 
+        static bool drawDots = true;
         static void Shot(Camera cam, RenderTexture rt, Texture2D tex, Vector3 from, Vector3 at, int x0, Vector3[] joints)
         {
             cam.transform.position = from + Vector3.up * .1f;
@@ -207,7 +245,7 @@ namespace WalkingEyeExperiment.Editor
             var prev = RenderTexture.active; RenderTexture.active = rt;
             tex.ReadPixels(new Rect(0, 0, W, H), x0, 0);
             RenderTexture.active = prev;
-            foreach (var j in joints)
+            if (drawDots) foreach (var j in joints)
             {
                 Vector3 p = cam.WorldToScreenPoint(j);
                 if (p.z <= 0) continue;

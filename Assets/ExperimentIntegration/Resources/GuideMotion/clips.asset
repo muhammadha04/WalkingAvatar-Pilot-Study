@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2bcead9ca8fd204b8cca9d451db4fb4, type: 3}
+  m_Name: clips
+  m_EditorClassIdentifier: Assembly-CSharp::WalkingEyeExperiment.GuideClipSet
+  character: {fileID: 7918103932511580708, guid: a91dbd7a93b73b546b6f60f4bcd3fa30, type: 3}
+  avatar: {fileID: 9000000, guid: 549bb54ca8791b342bb57113fea8b4a7, type: 3}
+  clips:
+  - {fileID: 3033783071359004721, guid: 34d51c8dca81a4644b5e00444f1afb1a, type: 3}
+  - {fileID: -6557781964384134120, guid: 34d51c8dca81a4644b5e00444f1afb1a, type: 3}
+  - {fileID: -712538599017871856, guid: 34d51c8dca81a4644b5e00444f1afb1a, type: 3}
+  - {fileID: 6834184291781996586, guid: 34d51c8dca81a4644b5e00444f1afb1a, type: 3}

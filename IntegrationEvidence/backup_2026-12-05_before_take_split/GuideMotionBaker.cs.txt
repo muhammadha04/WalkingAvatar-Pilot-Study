@@ -1,0 +1,346 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using PerceptionPilot;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+using UnityEngine.SceneManagement;
+
+namespace WalkingEyeExperiment.Editor
+{
+    /// <summary>
+    /// Bakes walking clips made in iClone / Character Creator into the experiment's clip format, so the realistic
+    /// character, the point-light figure and the stick figure all show the same take:
+    ///  * the character plays its own AnimationClip (no retargeting);
+    ///  * the point-light / stick joints are the same character's skeleton joints, sampled from that clip with the same
+    ///    evaluation the runtime uses (PlayableGraph, applyRootMotion off).
+    /// Output: Assets/ExperimentIntegration/Resources/GuideMotion/ (manifest.json, one .bytes per clip, clips.asset) and
+    /// Resources/MotionSource.txt = "GuideMotion" (delete that file, or write "Mocap" in it, to go back to the CMU clips).
+    ///
+    /// Maneuver labels come from the clip name when it contains one (Straight, TurnLeft30 ... TurnRight90, StairsUp,
+    /// StairsDown); otherwise from the measured heading change / height change. T0 (maneuver onset) is detected from the
+    /// hips path: the heading of the last stride (window = one measured stride period, which averages out the side-to-side
+    /// sway) departing from the approach heading; for stairs, the stride-averaged hips height departing from the approach
+    /// level; straight clips get a pseudo T0 with at least 3 s of walking before it.
+    /// </summary>
+    public static class GuideMotionBaker
+    {
+        public const string OutFolder = "Assets/ExperimentIntegration/Resources/GuideMotion";
+        const string SourceFile = "Assets/ExperimentIntegration/Resources/MotionSource.txt";
+        const float SampleFps = 60f;
+        static readonly CultureInfo C = CultureInfo.InvariantCulture;
+
+        [MenuItem("Experiment Integration/Bake Guide Motion (iClone clips in Assets/GuideCharacter)")]
+        static void Menu() => Debug.Log(Bake("Assets/GuideCharacter"));
+
+        [Serializable] class OutClip
+        {
+            public string id, maneuver, file, source, trial, notes, skeleton = "", animClip;
+            public int frames, subject;
+            public float fps, t0, startLevel, measuredTurnDeg, measuredRiseM, t0InSourceS, recordedTargetStartsRelT0;
+            public bool t0IsPseudo;
+            public float canonYawDeg, canonX, canonZ;
+        }
+        [Serializable] class OutManifest
+        {
+            public string units = "metres", axes, format, attribution, conversion;
+            public string[] joints;
+            public OutClip[] clips;
+        }
+
+        /// <summary>Bakes every animation clip found in the model files under <paramref name="folder"/>. Returns a report.</summary>
+        public static string Bake(string folder)
+        {
+            var report = new StringBuilder();
+            var models = AssetDatabase.FindAssets("t:Model", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath).Distinct().ToList();
+            if (models.Count == 0) return "BAKE FAILED: no FBX in " + folder;
+
+            // Humanoid import for every file; clips not looping; the body motion stays in the clip (not baked into the root).
+            foreach (var path in models)
+            {
+                var imp = (ModelImporter)AssetImporter.GetAtPath(path);
+                bool changed = false;
+                if (imp.animationType != ModelImporterAnimationType.Human) { imp.animationType = ModelImporterAnimationType.Human; imp.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel; changed = true; }
+                var clips = imp.clipAnimations.Length > 0 ? imp.clipAnimations : imp.defaultClipAnimations;
+                foreach (var c in clips)
+                {
+                    if (c.loopTime || c.lockRootRotation || c.lockRootHeightY || c.lockRootPositionXZ) changed = true;
+                    c.loopTime = false; c.lockRootRotation = false; c.lockRootHeightY = false; c.lockRootPositionXZ = false;
+                }
+                if (clips.Length > 0) imp.clipAnimations = clips;
+                if (changed) { imp.SaveAndReimport(); report.AppendLine("reimported as humanoid: " + path); }
+            }
+
+            // Character = the model file with a skinned mesh (CC exports the character; motions may come in *_Motion.fbx).
+            string charPath = models.FirstOrDefault(p => AssetDatabase.LoadAllAssetsAtPath(p).OfType<Mesh>().Any());
+            if (charPath == null) return "BAKE FAILED: no character mesh in " + folder;
+            var character = AssetDatabase.LoadAssetAtPath<GameObject>(charPath);
+            var avatar = AssetDatabase.LoadAllAssetsAtPath(charPath).OfType<Avatar>().FirstOrDefault(a => a && a.isHuman);
+            if (!avatar) return "BAKE FAILED: no humanoid Avatar in " + charPath;
+            report.AppendLine($"character {charPath} avatar {avatar.name}");
+
+            var animClips = new List<(AnimationClip clip, string path)>();
+            foreach (var path in models)
+                foreach (var c in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>())
+                {
+                    if (c.name.StartsWith("__preview__")) continue;
+                    string n = c.name.ToLowerInvariant();
+                    if (n.Contains("t-pose") || n.Contains("tpose") || n.Contains("t_pose") || c.length < 2f) { report.AppendLine("skipped " + c.name + $" ({c.length:0.0} s)"); continue; }
+                    animClips.Add((c, path));
+                }
+            if (animClips.Count == 0) return report + "BAKE FAILED: no walking clips found";
+
+            Directory.CreateDirectory(OutFolder);
+            var scene = EditorSceneManager.NewPreviewScene();
+            var outClips = new List<OutClip>();
+            var keep = new List<AnimationClip>();
+            try
+            {
+                var go = (GameObject)UnityEngine.Object.Instantiate(character);
+                SceneManager.MoveGameObjectToScene(go, scene);
+                go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var animator = go.GetComponentInChildren<Animator>() ?? go.AddComponent<Animator>();
+                animator.avatar = avatar; animator.runtimeAnimatorController = null; animator.applyRootMotion = false; animator.enabled = true;
+                animator.Rebind();
+                var bones = BoneSet.From(animator);
+                if (bones == null) return report + "BAKE FAILED: the character is missing humanoid bones";
+
+                var used = new HashSet<string>();
+                foreach (var (clip, path) in animClips)
+                {
+                    var graph = PlayableGraph.Create("bake");
+                    graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                    var output = AnimationPlayableOutput.Create(graph, "a", animator);
+                    var playable = AnimationClipPlayable.Create(graph, clip);
+                    playable.SetApplyFootIK(false);
+                    output.SetSourcePlayable(playable);
+                    graph.Play();
+                    int frames = Mathf.Max(2, Mathf.FloorToInt(clip.length * SampleFps) + 1);
+                    var data = new Vector3[frames * MocapClipLibrary.JointNames.Length];
+                    for (int f = 0; f < frames; f++)
+                    {
+                        go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                        MocapAvatarDriver.EvaluateClip(graph, playable, Mathf.Min(f / SampleFps, clip.length));
+                        bones.Read(data, f * MocapClipLibrary.JointNames.Length);
+                    }
+                    graph.Destroy();
+
+                    var oc = Analyse(clip, data, frames, report);
+                    if (oc == null) continue;
+                    string id = Sanitize(clip.name);
+                    while (!used.Add(id)) id += "_b";
+                    oc.id = id; oc.file = id; oc.animClip = clip.name; oc.frames = frames; oc.fps = SampleFps;
+                    oc.source = "iClone / Character Creator character animation: " + Path.GetFileName(path) + " :: " + clip.name;
+                    oc.trial = clip.name;
+
+                    // Joint data in the canonical frame: approach heading along +Z, hips over the origin at T0.
+                    var q = Quaternion.Euler(0f, oc.canonYawDeg, 0f);
+                    var p = new Vector3(oc.canonX, 0f, oc.canonZ);
+                    var bytes = new byte[data.Length * 12];
+                    for (int k = 0; k < data.Length; k++)
+                    {
+                        var d = q * (data[k] - p);
+                        Buffer.BlockCopy(BitConverter.GetBytes(d.x), 0, bytes, k * 12, 4);
+                        Buffer.BlockCopy(BitConverter.GetBytes(d.y), 0, bytes, k * 12 + 4, 4);
+                        Buffer.BlockCopy(BitConverter.GetBytes(d.z), 0, bytes, k * 12 + 8, 4);
+                    }
+                    File.WriteAllBytes(Path.Combine(OutFolder, id + ".bytes"), bytes);
+                    outClips.Add(oc); keep.Add(clip);
+                    report.AppendLine($"{id,-34} {oc.maneuver,-12} {clip.length,5:0.00}s  T0 {oc.t0,5:0.00}{(oc.t0IsPseudo ? "*" : " ")}  turn {oc.measuredTurnDeg,6:+0.0;-0.0}°  rise {oc.measuredRiseM,5:+0.00;-0.00} m  {oc.notes}");
+                }
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
+
+            var manifest = new OutManifest
+            {
+                axes = "Unity (left-handed, Y up); +Z = walking direction before T0; hips at T0 over the origin; y = 0 = the ground the clip was made on",
+                format = "float32 little-endian, frames x joints x 3",
+                attribution = "Character animation made in iClone / Character Creator (Reallusion).",
+                conversion = "Joint centres = the character's own humanoid skeleton joints, sampled at 60 Hz from the same AnimationClip the realistic character plays (PlayableGraph, root motion off). HeadTop = head joint + 0.10 m along the head's up axis.",
+                joints = MocapClipLibrary.JointNames,
+                clips = outClips.ToArray()
+            };
+            File.WriteAllText(Path.Combine(OutFolder, "manifest.json"), JsonUtility.ToJson(manifest, true));
+
+            string setPath = OutFolder + "/clips.asset";
+            var set = AssetDatabase.LoadAssetAtPath<GuideClipSet>(setPath);
+            if (!set) { set = ScriptableObject.CreateInstance<GuideClipSet>(); AssetDatabase.CreateAsset(set, setPath); }
+            set.character = character; set.avatar = avatar; set.clips = keep.ToArray();
+            EditorUtility.SetDirty(set);
+            File.WriteAllText(SourceFile, "GuideMotion");
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            MocapClipLibrary.ClearCache();
+            report.AppendLine($"BAKE OK: {outClips.Count} clips -> {OutFolder}; MotionSource = GuideMotion");
+            Directory.CreateDirectory("IntegrationEvidence");
+            File.WriteAllText("IntegrationEvidence/guide-motion-bake.txt", DateTime.Now.ToString("o") + "\n" + report);
+            return report.ToString();
+        }
+
+        static string Sanitize(string s)
+        {
+            var sb = new StringBuilder();
+            foreach (char ch in s) sb.Append(char.IsLetterOrDigit(ch) ? ch : '_');
+            return sb.ToString().Trim('_');
+        }
+
+        /// <summary>Heading / height analysis of the hips path: maneuver, T0, turn, rise and the canonical frame.</summary>
+        static OutClip Analyse(AnimationClip clip, Vector3[] data, int frames, StringBuilder report)
+        {
+            int J = MocapClipLibrary.JointNames.Length;
+            Vector3 H(int f) => data[Mathf.Clamp(f, 0, frames - 1) * J + MocapClipLibrary.Hips];
+            float dt = 1f / SampleFps;
+
+            // Stride period from the hips' sideways sway during the first seconds (autocorrelation), 0.8-1.6 s.
+            int approach = Mathf.Min(frames - 1, Mathf.RoundToInt(3f * SampleFps));
+            Vector3 dir0 = H(approach) - H(0); dir0.y = 0f;
+            if (dir0.sqrMagnitude < .04f) { report.AppendLine($"skipped {clip.name}: the hips hardly move in the first 3 s (not a walking clip?)"); return null; }
+            dir0.Normalize();
+            var side = new Vector3(dir0.z, 0f, -dir0.x);
+            int bestLag = Mathf.RoundToInt(1.1f * SampleFps); float best = float.MinValue;
+            var lat = new float[approach + 1];
+            for (int f = 0; f <= approach; f++) lat[f] = Vector3.Dot(H(f) - H(0), side);
+            for (int lag = Mathf.RoundToInt(.8f * SampleFps); lag <= Mathf.RoundToInt(1.6f * SampleFps) && lag < approach; lag++)
+            {
+                float s = 0f; int n = 0;
+                for (int f = 1; f + lag <= approach; f++) { s += (lat[f] - lat[f - 1]) * (lat[f + lag] - lat[f + lag - 1]); n++; }
+                if (n > 0 && s / n > best) { best = s / n; bestLag = lag; }
+            }
+            int W = bestLag;   // one stride
+
+            // Causal stride-window heading (direction of the last stride) and stride-averaged hips height.
+            var heading = new float[frames]; var level = new float[frames];
+            for (int f = 0; f < frames; f++)
+            {
+                Vector3 v = H(f) - H(f - W); v.y = 0f;
+                heading[f] = f >= W && v.sqrMagnitude > 1e-6f ? Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg : float.NaN;
+                float y = 0f; int c = 0;
+                for (int k = f - W + 1; k <= f; k++) { y += H(k).y; c++; }
+                level[f] = y / c;
+            }
+            float Mean(float[] a, int from, int to)
+            {
+                double s = 0, cs = 0; double sx = 0, sy = 0;
+                for (int i = Mathf.Max(0, from); i <= Mathf.Min(frames - 1, to); i++)
+                    if (!float.IsNaN(a[i])) { sx += Math.Sin(a[i] * Mathf.Deg2Rad); sy += Math.Cos(a[i] * Mathf.Deg2Rad); cs++; }
+                return cs == 0 ? 0f : (float)(Math.Atan2(sx, sy) * Mathf.Rad2Deg);
+            }
+            float LevelMean(int from, int to) { float s = 0; int c = 0; for (int i = Mathf.Max(0, from); i <= Mathf.Min(frames - 1, to); i++) { s += level[i]; c++; } return c == 0 ? 0 : s / c; }
+
+            int aFrom = W, aTo = Mathf.Min(frames - 1, W + Mathf.RoundToInt(1.0f * SampleFps));
+            float approachHeading = Mean(heading, aFrom, aTo);
+            float finalHeading = Mean(heading, frames - 1 - Mathf.RoundToInt(.6f * SampleFps), frames - 1);
+            float turn = Mathf.DeltaAngle(approachHeading, finalHeading);
+            float approachLevel = LevelMean(aFrom, aTo);
+            float rise = LevelMean(frames - 1 - Mathf.RoundToInt(.5f * SampleFps), frames - 1) - approachLevel;
+
+            // Maneuver: from the clip name when it says so, otherwise from the measurements.
+            ManeuverType m = ManeuverType.Unknown;
+            foreach (ManeuverType cand in Enum.GetValues(typeof(ManeuverType)))
+                if (cand != ManeuverType.Unknown && clip.name.IndexOf(cand.ToString(), StringComparison.OrdinalIgnoreCase) >= 0) m = cand;
+            string notes = "";
+            if (m == ManeuverType.Unknown)
+            {
+                if (rise > .3f) m = ManeuverType.StairsUp;
+                else if (rise < -.3f) m = ManeuverType.StairsDown;
+                else if (Mathf.Abs(turn) < 15f) m = ManeuverType.Straight;
+                else
+                {
+                    float a = Mathf.Abs(turn);
+                    int nearest = a < 45f ? 30 : a < 75f ? 60 : 90;
+                    if (a > 120f) { report.AppendLine($"skipped {clip.name}: turn {turn:0}° is outside the 30/60/90 set"); return null; }
+                    m = (ManeuverType)Enum.Parse(typeof(ManeuverType), (turn < 0 ? "TurnLeft" : "TurnRight") + nearest);
+                }
+                notes = "label from measurement";
+            }
+
+            // T0.
+            int t0f; bool pseudo = false;
+            bool stairs = m == ManeuverType.StairsUp || m == ManeuverType.StairsDown;
+            if (m == ManeuverType.Straight)
+            {
+                pseudo = true;
+                t0f = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(3.2f, .55f * clip.length) * SampleFps), 0, frames - 1 - Mathf.RoundToInt(1.2f * SampleFps));
+                if (t0f < 0) t0f = frames / 2;
+            }
+            else
+            {
+                float threshold = stairs ? .03f : Mathf.Max(3f, .08f * Mathf.Abs(turn));
+                int cross = -1;
+                for (int f = aTo; f < frames; f++)
+                {
+                    float dev = stairs ? Mathf.Abs(level[f] - approachLevel) : Mathf.Abs(Mathf.DeltaAngle(approachHeading, float.IsNaN(heading[f]) ? approachHeading : heading[f]));
+                    if (dev > threshold) { cross = f; break; }
+                }
+                if (cross < 0) { report.AppendLine($"skipped {clip.name}: no {m} onset found"); return null; }
+                // Back to the last frame still within a third of the threshold (the onset, not the threshold crossing).
+                t0f = cross;
+                while (t0f > aTo)
+                {
+                    float dev = stairs ? Mathf.Abs(level[t0f] - approachLevel) : Mathf.Abs(Mathf.DeltaAngle(approachHeading, heading[t0f]));
+                    if (dev <= threshold / 3f) break;
+                    t0f--;
+                }
+                if (t0f * dt < 2.6f) notes = (notes.Length > 0 ? notes + "; " : "") + $"only {t0f * dt:0.0} s of walking before T0 (trials want >= 2.6 s)";
+            }
+            Vector3 h0 = H(t0f);
+            return new OutClip
+            {
+                maneuver = m.ToString(), t0 = t0f * dt, t0IsPseudo = pseudo, measuredTurnDeg = (float)Math.Round(turn, 1),
+                measuredRiseM = (float)Math.Round(rise, 3), startLevel = 0f, t0InSourceS = t0f * dt, recordedTargetStartsRelT0 = -t0f * dt,
+                canonYawDeg = -approachHeading, canonX = h0.x, canonZ = h0.z, notes = notes, subject = 0, skeleton = ""
+            };
+        }
+
+        /// <summary>The character's humanoid bones in the experiment's 23-joint order.</summary>
+        sealed class BoneSet
+        {
+            Transform[] t;
+            Transform head, lFoot, rFoot;
+            Vector3 headUpLocal, lFootFwdLocal, rFootFwdLocal;
+
+            public static BoneSet From(Animator a)
+            {
+                Transform G(HumanBodyBones b) => a.GetBoneTransform(b);
+                Transform Or(params HumanBodyBones[] bs) { foreach (var b in bs) { var x = G(b); if (x) return x; } return null; }
+                var chest = Or(HumanBodyBones.Chest, HumanBodyBones.Spine);
+                var upper = Or(HumanBodyBones.UpperChest, HumanBodyBones.Chest, HumanBodyBones.Spine);
+                var s = new BoneSet();
+                s.head = G(HumanBodyBones.Head); s.lFoot = G(HumanBodyBones.LeftFoot); s.rFoot = G(HumanBodyBones.RightFoot);
+                s.t = new[]
+                {
+                    G(HumanBodyBones.Hips), G(HumanBodyBones.Spine), chest, upper, Or(HumanBodyBones.Neck, HumanBodyBones.Head), s.head, null,
+                    G(HumanBodyBones.LeftUpperArm), G(HumanBodyBones.LeftLowerArm), G(HumanBodyBones.LeftHand),
+                    G(HumanBodyBones.RightUpperArm), G(HumanBodyBones.RightLowerArm), G(HumanBodyBones.RightHand),
+                    G(HumanBodyBones.LeftUpperLeg), G(HumanBodyBones.LeftLowerLeg), s.lFoot, G(HumanBodyBones.LeftToes),
+                    G(HumanBodyBones.RightUpperLeg), G(HumanBodyBones.RightLowerLeg), s.rFoot, G(HumanBodyBones.RightToes),
+                    Or(HumanBodyBones.LeftIndexProximal, HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftHand),
+                    Or(HumanBodyBones.RightIndexProximal, HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightHand),
+                };
+                for (int i = 0; i < s.t.Length; i++)
+                    if (!s.t[i] && i != MocapClipLibrary.HeadTop && i != MocapClipLibrary.LToe && i != MocapClipLibrary.RToe) { Debug.LogError("[GuideBake] Missing bone for " + MocapClipLibrary.JointNames[i]); return null; }
+                // Rest pose directions (the instance is still in its bind pose here).
+                Vector3 fwd = a.transform.forward;
+                s.headUpLocal = s.head.InverseTransformDirection(Vector3.up);
+                s.lFootFwdLocal = s.lFoot.InverseTransformDirection(fwd);
+                s.rFootFwdLocal = s.rFoot.InverseTransformDirection(fwd);
+                return s;
+            }
+
+            public void Read(Vector3[] dst, int offset)
+            {
+                for (int i = 0; i < t.Length; i++) dst[offset + i] = t[i] ? t[i].position : Vector3.zero;
+                dst[offset + MocapClipLibrary.HeadTop] = head.position + head.TransformDirection(headUpLocal) * .10f;
+                if (!t[MocapClipLibrary.LToe]) dst[offset + MocapClipLibrary.LToe] = lFoot.position + lFoot.TransformDirection(lFootFwdLocal) * .13f;
+                if (!t[MocapClipLibrary.RToe]) dst[offset + MocapClipLibrary.RToe] = rFoot.position + rFoot.TransformDirection(rFootFwdLocal) * .13f;
+            }
+        }
+    }
+}

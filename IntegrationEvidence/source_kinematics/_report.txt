@@ -1,0 +1,31 @@
+2026-12-07T02:09:49.0102304+02:00
+character Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab avatar Guide_L60Avatar
+rest pose: ankle height 0.068 m, toe height 0.026 m, head height 1.609 m
+CMU_16_17_L87_t2: 253 frames (4.22 s) from CMU_16_17_L87_t2.anim
+CMU_16_18_L83_t2: 260 frames (4.32 s) from CMU_16_18_L83_t2.anim
+LAFAN1_walk1_subject1_L78_t20: 306 frames (5.10 s) from LAFAN1_walk1_subject1_L78_t20.anim
+LAFAN1_walk1_subject1_L83_t110: 286 frames (4.77 s) from LAFAN1_walk1_subject1_L83_t110.anim
+LAFAN1_walk1_subject1_S_t203__Straight: 214 frames (3.57 s) from LAFAN1_walk1_subject1_S_t203__Straight.anim
+LAFAN1_walk1_subject1_S_t251__Straight: 214 frames (3.57 s) from LAFAN1_walk1_subject1_S_t251__Straight.anim
+LAFAN1_walk1_subject5_L109_t10: 270 frames (4.50 s) from LAFAN1_walk1_subject5_L109_t10.anim
+LAFAN1_walk1_subject5_L40_t112: 248 frames (4.13 s) from LAFAN1_walk1_subject5_L40_t112.anim
+LAFAN1_walk2_subject1_L26_t209: 280 frames (4.67 s) from LAFAN1_walk2_subject1_L26_t209.anim
+LAFAN1_walk2_subject1_R41_t109: 258 frames (4.30 s) from LAFAN1_walk2_subject1_R41_t109.anim
+LAFAN1_walk2_subject3_L106_t14: 390 frames (6.50 s) from LAFAN1_walk2_subject3_L106_t14.anim
+LAFAN1_walk2_subject3_L35_t172: 272 frames (4.53 s) from LAFAN1_walk2_subject3_L35_t172.anim
+LAFAN1_walk2_subject3_R90_t206: 280 frames (4.67 s) from LAFAN1_walk2_subject3_R90_t206.anim
+LAFAN1_walk2_subject4_L43_t88: 324 frames (5.40 s) from LAFAN1_walk2_subject4_L43_t88.anim
+LAFAN1_walk2_subject4_L58_t155: 270 frames (4.50 s) from LAFAN1_walk2_subject4_L58_t155.anim
+LAFAN1_walk2_subject4_L80_t165: 390 frames (6.50 s) from LAFAN1_walk2_subject4_L80_t165.anim
+LAFAN1_walk2_subject4_R100_t202: 264 frames (4.40 s) from LAFAN1_walk2_subject4_R100_t202.anim
+LAFAN1_walk2_subject4_R28_t134: 316 frames (5.27 s) from LAFAN1_walk2_subject4_R28_t134.anim
+LAFAN1_walk3_subject1_R52_t237: 246 frames (4.10 s) from LAFAN1_walk3_subject1_R52_t237.anim
+LAFAN1_walk3_subject2_R29_t88: 332 frames (5.53 s) from LAFAN1_walk3_subject2_R29_t88.anim
+LAFAN1_walk3_subject2_R96_t117: 280 frames (4.67 s) from LAFAN1_walk3_subject2_R96_t117.anim
+LAFAN1_walk3_subject2_S_t103__Straight: 214 frames (3.57 s) from LAFAN1_walk3_subject2_S_t103__Straight.anim
+LAFAN1_walk3_subject4_L85_t230: 338 frames (5.63 s) from LAFAN1_walk3_subject4_L85_t230.anim
+LAFAN1_walk3_subject4_R78_t157: 292 frames (4.87 s) from LAFAN1_walk3_subject4_R78_t157.anim
+LAFAN1_walk3_subject4_S_t12__Straight: 214 frames (3.57 s) from LAFAN1_walk3_subject4_S_t12__Straight.anim
+LAFAN1_walk3_subject4_S_t45__Straight: 214 frames (3.57 s) from LAFAN1_walk3_subject4_S_t45__Straight.anim
+LAFAN1_walk4_subject1_L67_t115: 246 frames (4.10 s) from LAFAN1_walk4_subject1_L67_t115.anim
+LAFAN1_walk4_subject1_R101_t154: 282 frames (4.70 s) from LAFAN1_walk4_subject1_R101_t154.anim

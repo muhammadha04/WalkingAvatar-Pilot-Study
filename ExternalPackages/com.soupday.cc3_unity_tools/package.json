@@ -1,0 +1,25 @@
+{
+  "name": "com.soupday.cc3_unity_tools",
+  "version": "2.2.7",
+  "displayName": "CC/iC Unity Tools",
+  "description": "Unity importer for Character Creator 3, 4 & 5 and iClone 7 and 8.",
+  "unity": "2022.3",
+  "documentationUrl": "https://manual.reallusion.com/CC_and_IC_Auto_Setup_Plugin/ENU/CC_and_iC_Auto_Setup/1.0/03_for_Unity/Unity.htm",
+  "changelogUrl": "https://github.com/soupday/CCiC-Unity-Tools/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/soupday/CCiC-Unity-Tools/blob/main/LICENSE",
+  "keywords": [
+    "Reallusion",
+    "Character Creator",
+    "iClone"
+  ],
+  "author": {
+    "name": "Victor Soupday",
+    "url": "https://github.com/soupday",
+    "email": "user@noreply.com"
+  },
+  "type": "tool",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.0.0",
+    "com.unity.timeline": "1.0.0"
+  }
+}

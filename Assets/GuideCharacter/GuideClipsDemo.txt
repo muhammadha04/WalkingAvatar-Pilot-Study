@@ -1,0 +1,30 @@
+# DEMONSTRATION SET - for showing the concept to an audience, not for data collection.
+# Separate from GuideClips.txt, which records the scientific selection. Chosen on gait quality only
+# (speed, cadence, stride, hip rise-and-fall, foot travel during stance), two independent iClone takes
+# per turn angle so left and right are not always the same recording mirrored.
+character: Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab
+
+# shallow turns. Guide_L60b is left out: its clips are named 30 but measure 55 deg,
+# so it duplicates the 60 deg tier.
+Guide_L60d__TurnLeft30
+Guide_L60d__TurnRight30
+Guide_R30b__TurnLeft30
+Guide_R30b__TurnRight30
+
+# 60 degrees
+Guide_L60__TurnLeft60
+Guide_L60__TurnRight60
+Guide_L60e__TurnLeft60
+Guide_L60e__TurnRight60
+
+# 90 degrees
+Guide_L90__TurnLeft90
+Guide_L90__TurnRight90
+Guide_L90c__TurnLeft90
+Guide_L90c__TurnRight90
+
+# straight walks
+Guide_L60__Straight
+Guide_L60__StraightMirror
+Guide_L90c__Straight
+Guide_L90c__StraightMirror

@@ -1,0 +1,90 @@
+2026-12-08T00:59:07.7616829+02:00
+   CMU_16_17_L87_t2 NOT SELECTED: approach 1.72 s < 2.0 s
+OK CMU_16_17_L87_t2: 507 frames @ 120 Hz, 4.22 s, T0 1.717 s, approach 1.72 s, turn -87.3° (55 muscle curves; largest |muscle| 1.96 on Right Upper Leg Twist In-Out - AT THE MUSCLE LIMIT)
+   CMU_16_18_L83_t2 NOT SELECTED: approach 1.84 s < 2.0 s
+OK CMU_16_18_L83_t2: 520 frames @ 120 Hz, 4.32 s, T0 1.842 s, approach 1.84 s, turn -82.7° (55 muscle curves; largest |muscle| 1.28 on Right Lower Leg Twist In-Out - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk1_subject1_L78_t20: 154 frames @ 30 Hz, 5.10 s, T0 2.600 s, approach 2.60 s, turn -78.1° (55 muscle curves; largest |muscle| 1.38 on Left Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk1_subject1_L83_t110 NOT SELECTED: approach speed 1.98 m/s
+OK LAFAN1_walk1_subject1_L83_t110: 144 frames @ 30 Hz, 4.77 s, T0 2.267 s, approach 2.27 s, turn -83.4° (55 muscle curves; largest |muscle| 1.30 on Left Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk1_subject1_S_t203__Straight: 108 frames @ 30 Hz, 3.57 s, T0 -1.000 s, approach 3.60 s, turn +0.0° (55 muscle curves; largest |muscle| 1.49 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk1_subject1_S_t251__Straight NOT SELECTED: trunk leans 19 deg forward with the head 28 deg down
+OK LAFAN1_walk1_subject1_S_t251__Straight: 108 frames @ 30 Hz, 3.57 s, T0 -1.000 s, approach 3.60 s, turn +0.0° (55 muscle curves; largest |muscle| 1.98 on Left Shoulder Front-Back - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk1_subject5_L109_t10: 136 frames @ 30 Hz, 4.50 s, T0 2.000 s, approach 2.00 s, turn -108.9° (55 muscle curves; largest |muscle| 1.42 on Left Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk1_subject5_L40_t112 NOT SELECTED: approach 1.63 s < 2.0 s
+OK LAFAN1_walk1_subject5_L40_t112: 125 frames @ 30 Hz, 4.13 s, T0 1.633 s, approach 1.63 s, turn -40.0° (55 muscle curves; largest |muscle| 1.38 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject1_L26_t209 NOT SELECTED: hips drop 15 cm (crouch/kneel)
+OK LAFAN1_walk2_subject1_L26_t209: 141 frames @ 30 Hz, 4.67 s, T0 2.167 s, approach 2.17 s, turn -26.0° (55 muscle curves; largest |muscle| 1.71 on Left Shoulder Front-Back - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject1_R41_t109 NOT SELECTED: approach 1.80 s < 2.0 s; stops after T0 (min speed 0.36 m/s)
+OK LAFAN1_walk2_subject1_R41_t109: 130 frames @ 30 Hz, 4.30 s, T0 1.800 s, approach 1.80 s, turn +40.6° (55 muscle curves; largest |muscle| 1.19 on Left Shoulder Front-Back - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject3_L106_t14 NOT SELECTED: stops after T0 (min speed 0.03 m/s); approach speed 0.71 m/s
+OK LAFAN1_walk2_subject3_L106_t14: 196 frames @ 30 Hz, 6.50 s, T0 4.000 s, approach 4.73 s, turn -106.5° (55 muscle curves; largest |muscle| 1.63 on Left Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject3_L35_t172 NOT SELECTED: stops after T0 (min speed 0.04 m/s); hips drop 37 cm (crouch/kneel)
+OK LAFAN1_walk2_subject3_L35_t172: 137 frames @ 30 Hz, 4.53 s, T0 2.033 s, approach 2.03 s, turn -35.4° (55 muscle curves; largest |muscle| 1.47 on Left Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject3_R90_t206 NOT SELECTED: stops after T0 (min speed 0.19 m/s); hips drop 20 cm (crouch/kneel); approach speed 2.13 m/s
+OK LAFAN1_walk2_subject3_R90_t206: 141 frames @ 30 Hz, 4.67 s, T0 2.167 s, approach 2.17 s, turn +89.8° (55 muscle curves; largest |muscle| 1.38 on Right Shoulder Front-Back - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject4_L43_t88 NOT SELECTED: stops after T0 (min speed 0.23 m/s); approach speed 0.72 m/s
+OK LAFAN1_walk2_subject4_L43_t88: 163 frames @ 30 Hz, 5.40 s, T0 2.900 s, approach 2.90 s, turn -42.7° (55 muscle curves; largest |muscle| 1.46 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk2_subject4_L58_t155: 136 frames @ 30 Hz, 4.50 s, T0 2.000 s, approach 2.00 s, turn -57.9° (55 muscle curves; largest |muscle| 1.54 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk2_subject4_L80_t165: 196 frames @ 30 Hz, 6.50 s, T0 4.000 s, approach 4.30 s, turn -80.1° (55 muscle curves; largest |muscle| 1.47 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject4_R100_t202 NOT SELECTED: approach 1.90 s < 2.0 s; approach speed 2.40 m/s
+OK LAFAN1_walk2_subject4_R100_t202: 133 frames @ 30 Hz, 4.40 s, T0 1.900 s, approach 1.90 s, turn +99.6° (55 muscle curves; largest |muscle| 1.17 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk2_subject4_R28_t134 NOT SELECTED: hips drop 10 cm (crouch/kneel)
+OK LAFAN1_walk2_subject4_R28_t134: 159 frames @ 30 Hz, 5.27 s, T0 2.767 s, approach 2.77 s, turn +27.6° (55 muscle curves; largest |muscle| 1.48 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk3_subject1_R52_t237 NOT SELECTED: approach 1.60 s < 2.0 s
+OK LAFAN1_walk3_subject1_R52_t237: 124 frames @ 30 Hz, 4.10 s, T0 1.600 s, approach 1.60 s, turn +52.5° (55 muscle curves; largest |muscle| 1.18 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk3_subject2_R29_t88: 167 frames @ 30 Hz, 5.53 s, T0 3.033 s, approach 3.03 s, turn +28.8° (55 muscle curves; largest |muscle| 1.31 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk3_subject2_R96_t117: 141 frames @ 30 Hz, 4.67 s, T0 2.167 s, approach 2.17 s, turn +95.6° (55 muscle curves; largest |muscle| 0.95 on Right Shoulder Front-Back)
+   LAFAN1_walk3_subject2_S_t103__Straight NOT SELECTED: head pitched 63 deg down through the approach
+OK LAFAN1_walk3_subject2_S_t103__Straight: 108 frames @ 30 Hz, 3.57 s, T0 -1.000 s, approach 3.60 s, turn +0.0° (55 muscle curves; largest |muscle| 1.05 on Neck Nod Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk3_subject4_L85_t230 NOT SELECTED: head pitched 38 deg down through the whole approach (walker looking at the floor)
+OK LAFAN1_walk3_subject4_L85_t230: 170 frames @ 30 Hz, 5.63 s, T0 3.133 s, approach 3.13 s, turn -85.0° (55 muscle curves; largest |muscle| 1.45 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk3_subject4_R78_t157 NOT SELECTED: stops after T0 (min speed 0.19 m/s)
+OK LAFAN1_walk3_subject4_R78_t157: 147 frames @ 30 Hz, 4.87 s, T0 2.367 s, approach 2.37 s, turn +77.6° (55 muscle curves; largest |muscle| 1.45 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk3_subject4_S_t12__Straight: 108 frames @ 30 Hz, 3.57 s, T0 -1.000 s, approach 3.60 s, turn +0.0° (55 muscle curves; largest |muscle| 1.48 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+OK LAFAN1_walk3_subject4_S_t45__Straight: 108 frames @ 30 Hz, 3.57 s, T0 -1.000 s, approach 3.60 s, turn +0.0° (55 muscle curves; largest |muscle| 1.57 on Right Shoulder Down-Up - AT THE MUSCLE LIMIT)
+   LAFAN1_walk4_subject1_L67_t115 NOT SELECTED: approach 1.60 s < 2.0 s; approach speed 0.67 m/s
+OK LAFAN1_walk4_subject1_L67_t115: 124 frames @ 30 Hz, 4.10 s, T0 1.600 s, approach 1.60 s, turn -66.6° (55 muscle curves; largest |muscle| 1.25 on UpperChest Front-Back - AT THE MUSCLE LIMIT)
+   LAFAN1_walk4_subject1_R101_t154 NOT SELECTED: trunk leans 44 deg forward with the head pitched 41 deg down and the head at 1.2 m instead of 1.6 m - a crouched/sneaking gait, not walking
+OK LAFAN1_walk4_subject1_R101_t154: 142 frames @ 30 Hz, 4.70 s, T0 2.200 s, approach 2.20 s, turn +100.9° (55 muscle curves; largest |muscle| 1.42 on Left Forearm Twist In-Out - AT THE MUSCLE LIMIT)
+9 clip(s) -> Assets/SourceMotion/Retargeted
+character Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab avatar Guide_L60Avatar
+not selected CMU_16_17_L87_t2
+not selected CMU_16_18_L83_t2
+not selected LAFAN1_walk1_subject1_L83_t110
+not selected LAFAN1_walk1_subject1_S_t251__Straight
+not selected LAFAN1_walk1_subject5_L40_t112
+not selected LAFAN1_walk2_subject1_L26_t209
+not selected LAFAN1_walk2_subject1_R41_t109
+not selected LAFAN1_walk2_subject3_L106_t14
+not selected LAFAN1_walk2_subject3_L35_t172
+not selected LAFAN1_walk2_subject3_R90_t206
+not selected LAFAN1_walk2_subject4_L43_t88
+not selected LAFAN1_walk2_subject4_R100_t202
+not selected LAFAN1_walk2_subject4_R28_t134
+not selected LAFAN1_walk3_subject1_R52_t237
+not selected LAFAN1_walk3_subject2_S_t103__Straight
+not selected LAFAN1_walk3_subject4_L85_t230
+not selected LAFAN1_walk3_subject4_R78_t157
+not selected LAFAN1_walk4_subject1_L67_t115
+not selected LAFAN1_walk4_subject1_R101_t154
+rest ankle height 6.8 cm (bind pose)
+ground LAFAN1_walk1_subject1_L78_t20: stance ankle 5.9 cm -> lifted +0.9 cm -> 6.8 cm
+LAFAN1_walk1_subject1_L78_t20            TurnLeft60    5.10s  T0  2.60   turn  -64.2°  label from measurement; T0 from GuideOnsets.txt (-450 ms vs heading-rate rule)
+LAFAN1_walk1_subject1_S_t203__Straight   Straight      3.57s  T0  2.35*  turn   +1.2°  
+ground LAFAN1_walk1_subject5_L109_t10: stance ankle 8.4 cm -> lifted -1.6 cm -> 6.8 cm
+LAFAN1_walk1_subject5_L109_t10           TurnLeft90    4.50s  T0  2.00   turn  -90.0°  label from measurement; only 2.4 s of walking before T0 (trials want >= 2.6 s); T0 from GuideOnsets.txt (-433 ms vs heading-rate rule); only 2.0 s of walking before T0
+ground LAFAN1_walk2_subject4_L58_t155: stance ankle 7.5 cm -> lifted -0.7 cm -> 6.8 cm
+LAFAN1_walk2_subject4_L58_t155           TurnLeft30    4.50s  T0  2.00   turn  -39.0°  label from measurement; T0 from GuideOnsets.txt (-600 ms vs heading-rate rule); only 2.0 s of walking before T0
+ground LAFAN1_walk2_subject4_L80_t165: stance ankle 7.9 cm -> lifted -1.1 cm -> 6.8 cm
+LAFAN1_walk2_subject4_L80_t165           TurnLeft60    6.50s  T0  4.00   turn  -59.2°  label from measurement; T0 from GuideOnsets.txt (-767 ms vs heading-rate rule); turn overshoots by 15° before settling
+ground LAFAN1_walk3_subject2_R29_t88: stance ankle 8.2 cm -> lifted -1.4 cm -> 6.8 cm
+LAFAN1_walk3_subject2_R29_t88            TurnRight60   5.53s  T0  3.03   turn  +45.5°  label from measurement; T0 from GuideOnsets.txt (+383 ms vs heading-rate rule)
+ground LAFAN1_walk3_subject2_R96_t117: stance ankle 8.6 cm -> lifted -1.8 cm -> 6.8 cm
+LAFAN1_walk3_subject2_R96_t117           TurnRight90   4.67s  T0  2.17   turn  +88.9°  label from measurement; only 2.3 s of walking before T0 (trials want >= 2.6 s); T0 from GuideOnsets.txt (-133 ms vs heading-rate rule); only 2.2 s of walking before T0
+ground LAFAN1_walk3_subject4_S_t12__Straight: stance ankle 7.9 cm -> lifted -1.1 cm -> 6.8 cm
+LAFAN1_walk3_subject4_S_t12__Straight    Straight      3.57s  T0  2.35*  turn   -2.4°  
+ground LAFAN1_walk3_subject4_S_t45__Straight: stance ankle 8.1 cm -> lifted -1.4 cm -> 6.8 cm
+LAFAN1_walk3_subject4_S_t45__Straight    Straight      3.57s  T0  2.35*  turn   -1.7°  
+character prefab Assets/GuideCharacterCC/Prefabs/GuideCharacter.prefab (6 prop object(s) switched off)
+BAKE OK: 9 clips -> Assets/ExperimentIntegration/Resources/SourceMotion; MotionSource = SourceMotion
+

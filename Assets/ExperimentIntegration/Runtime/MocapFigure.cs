@@ -1,12 +1,19 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace WalkingEyeExperiment
 {
+    /// <summary>Rendering profile. Controlled: the experiment - identical non-directional (circular, unrotated) soft contact
+    /// shadow under all three representations, no cast shadows from the realistic character. PassthroughDemo: the realistic
+    /// character also casts real shadows from the scene light (demonstrations only, never for data collection).</summary>
+    public enum StimulusProfile { Controlled, PassthroughDemo }
+
     /// <summary>
     /// Draws one recorded skeleton pose as the realistic character (bones posed from the joints), a 3D point-light figure
-    /// (21 dots on recorded joint centres) or a stick figure (14 connected sticks, no dots). All three are driven by the same joint
-    /// positions, so only the appearance differs.
+    /// (23 dots on recorded joint centres and head landmarks) or a stick figure (16 connected sticks, no dots). All three are
+    /// driven by the same joint positions, so only the appearance differs. Head orientation is shown in the point-light and
+    /// stick figures by three head landmarks (forehead and both ears) that turn with the recorded head.
     /// Joint transforms are kept for gaze body-region proxies (AvatarRegionRig) and the research logger.
     /// </summary>
     public sealed class MocapFigure : MonoBehaviour
@@ -18,30 +25,42 @@ namespace WalkingEyeExperiment
         public Color color = new Color(.96f, .98f, 1f, 1f);
 
         public Mode CurrentMode { get; private set; }
+        /// <summary>Applies to every figure; set before the session starts (the experiment uses Controlled).</summary>
+        public static StimulusProfile Profile = StimulusProfile.Controlled;
+        [Tooltip("Diameter (m) of the circular contact shadow, the same for all three representations.")] public float contactShadowDiameter = .45f;
+        [Tooltip("Diameter (m) of each per-foot contact shadow.")] public float footShadowDiameter = .26f;
+        [Tooltip("Foot height (m) at which a foot's contact shadow has fully faded out.")] public float footLiftRange = .18f;
+        /// <summary>World height of the floor the walker stands on (set per trial). NaN: the lowest toe joint is used.</summary>
+        [NonSerialized] public float GroundY = float.NaN;
         public Transform[] Joints { get; private set; }
         public readonly Dictionary<HumanBodyBones, Transform> BoneMap = new Dictionary<HumanBodyBones, Transform>();
 
-        // Point-light set (21 recorded joints): head centre and top of head, neck base (top of thorax), mid-back, pelvis
-        // centre, shoulders, elbows, wrists, hands (finger base), hips, knees, ankles, toes.
+        // Point-light set (23 points): forehead, both ears and top of head (head position and orientation), neck base
+        // (top of thorax), mid-back, pelvis centre, shoulders, elbows, wrists, hands (finger base), hips, knees, ankles, toes.
         static readonly int[] PointJoints =
         {
-            -1, MocapClipLibrary.HeadTop, MocapClipLibrary.Spine1, MocapClipLibrary.Spine, MocapClipLibrary.Hips,
+            MocapClipLibrary.HeadFront, MocapClipLibrary.LEar, MocapClipLibrary.REar, MocapClipLibrary.HeadTop,
+            MocapClipLibrary.Spine1, MocapClipLibrary.Spine, MocapClipLibrary.Hips,
             MocapClipLibrary.LShoulder, MocapClipLibrary.RShoulder, MocapClipLibrary.LElbow, MocapClipLibrary.RElbow,
             MocapClipLibrary.LWrist, MocapClipLibrary.RWrist, MocapClipLibrary.LFinger, MocapClipLibrary.RFinger,
             MocapClipLibrary.LHip, MocapClipLibrary.RHip, MocapClipLibrary.LKnee, MocapClipLibrary.RKnee,
             MocapClipLibrary.LAnkle, MocapClipLibrary.RAnkle, MocapClipLibrary.LToe, MocapClipLibrary.RToe
         };
-        // Sticks between the same landmarks; -1 = head centre, -2 = neck base (mid-shoulders), -3 = mid-hips.
+        // Sticks between the same landmarks; -1 = head centre (between the ears), -2 = neck base (mid-shoulders), -3 = mid-hips.
+        // The head is a T: ear to ear, and head centre to forehead (points the way the head faces).
         static readonly int[,] Sticks =
         {
-            { -2, -1 }, { MocapClipLibrary.LShoulder, MocapClipLibrary.RShoulder }, { -2, -3 }, { MocapClipLibrary.LHip, MocapClipLibrary.RHip },
+            { -2, -1 }, { MocapClipLibrary.LEar, MocapClipLibrary.REar }, { -1, MocapClipLibrary.HeadFront },
+            { MocapClipLibrary.LShoulder, MocapClipLibrary.RShoulder }, { -2, -3 }, { MocapClipLibrary.LHip, MocapClipLibrary.RHip },
             { MocapClipLibrary.LShoulder, MocapClipLibrary.LElbow }, { MocapClipLibrary.LElbow, MocapClipLibrary.LWrist },
             { MocapClipLibrary.RShoulder, MocapClipLibrary.RElbow }, { MocapClipLibrary.RElbow, MocapClipLibrary.RWrist },
             { MocapClipLibrary.LHip, MocapClipLibrary.LKnee }, { MocapClipLibrary.LKnee, MocapClipLibrary.LAnkle }, { MocapClipLibrary.LAnkle, MocapClipLibrary.LToe },
             { MocapClipLibrary.RHip, MocapClipLibrary.RKnee }, { MocapClipLibrary.RKnee, MocapClipLibrary.RAnkle }, { MocapClipLibrary.RAnkle, MocapClipLibrary.RToe }
         };
 
-        Transform pointRoot, stickRoot, contactShadow;
+        Transform pointRoot, stickRoot, contactShadow, footShadowL, footShadowR;
+        MeshRenderer footShadowRendererL, footShadowRendererR;
+        MaterialPropertyBlock shadowProps;
         MocapAvatarDriver avatar;
         public bool HasAvatar => avatar && avatar.Valid;
 
@@ -145,22 +164,62 @@ namespace WalkingEyeExperiment
             shadowMaterial.SetOverrideTag("RenderType", "Transparent");
             shadowMaterial.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
 
-            var go = new GameObject("Soft floor contact shadow", typeof(MeshFilter), typeof(MeshRenderer));
-            contactShadow = go.transform; contactShadow.SetParent(transform, false);
-            contactShadow.localPosition = new Vector3(0f, .008f, 0f);
-            contactShadow.localScale = new Vector3(.52f, 1f, .28f);
+            // One faint blob for the body's mass, plus one per foot. The per-foot blobs tighten and darken as a
+            // foot comes down and fade as it lifts, which is what makes a step read as planted on the floor rather
+            // than hovering. All are circles that never rotate with the body, so they carry no heading information,
+            // and they are identical under all three representations.
+            contactShadow = MakeShadowQuad("Soft floor contact shadow - body", contactShadowDiameter, out var bodyRenderer);
+            footShadowL = MakeShadowQuad("Soft floor contact shadow - left foot", footShadowDiameter, out footShadowRendererL);
+            footShadowR = MakeShadowQuad("Soft floor contact shadow - right foot", footShadowDiameter, out footShadowRendererR);
+            shadowProps = new MaterialPropertyBlock();
+            // The body blob sits under the feet so the pair stays readable.
+            SetShadowAlpha(bodyRenderer, .22f);
+        }
+
+        Transform MakeShadowQuad(string name, float diameter, out MeshRenderer renderer)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            var t = go.transform; t.SetParent(transform, false);
+            t.localPosition = new Vector3(0f, .008f, 0f);
+            t.localScale = new Vector3(diameter, 1f, diameter);
             var mesh = new Mesh { name = "Contact Shadow Quad" };
             mesh.vertices = new[] { new Vector3(-.5f,0,-.5f), new Vector3(.5f,0,-.5f), new Vector3(.5f,0,.5f), new Vector3(-.5f,0,.5f) };
             mesh.uv = new[] { new Vector2(0,0), new Vector2(1,0), new Vector2(1,1), new Vector2(0,1) };
             mesh.triangles = new[] { 0,2,1, 0,3,2 };
             mesh.RecalculateNormals();
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.GetComponent<MeshRenderer>();
+            renderer = go.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = shadowMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            return t;
+        }
+
+        void SetShadowAlpha(MeshRenderer renderer, float alpha)
+        {
+            if (!renderer) return;
+            shadowProps ??= new MaterialPropertyBlock();
+            var c = new Color(.015f, .02f, .025f, Mathf.Clamp01(alpha));
+            shadowProps.Clear();
+            shadowProps.SetColor("_BaseColor", c);
+            shadowProps.SetColor("_Color", c);
+            renderer.SetPropertyBlock(shadowProps);
+        }
+
+        /// <summary>Place one foot's contact shadow: tight and dark when the foot is down, wide and faint as it lifts.</summary>
+        void PlaceFootShadow(Transform quad, MeshRenderer renderer, Vector3 ankle, Vector3 toe, float groundY)
+        {
+            if (!quad) return;
+            float lift = Mathf.Max(0f, Mathf.Min(ankle.y, toe.y) - groundY);
+            float t = Mathf.Clamp01(lift / Mathf.Max(.01f, footLiftRange));
+            Vector3 centre = (ankle + toe) * .5f;
+            quad.position = new Vector3(centre.x, groundY + .006f, centre.z);
+            quad.rotation = Quaternion.identity;
+            float spread = footShadowDiameter * (1f + .9f * t);
+            quad.localScale = new Vector3(spread, 1f, spread);
+            SetShadowAlpha(renderer, .50f * Mathf.Pow(1f - t, 1.5f));
         }
         Transform headCentre;
 
@@ -168,7 +227,7 @@ namespace WalkingEyeExperiment
         {
             var go = GameObject.CreatePrimitive(type);
             go.name = name;
-            Destroy(go.GetComponent<Collider>());
+            if (Application.isPlaying) Destroy(go.GetComponent<Collider>()); else DestroyImmediate(go.GetComponent<Collider>());
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -183,7 +242,10 @@ namespace WalkingEyeExperiment
             CurrentMode = mode;
             if (pointRoot) pointRoot.gameObject.SetActive(mode == Mode.PointLight);
             if (stickRoot) stickRoot.gameObject.SetActive(mode == Mode.StickFigure);
-            if (contactShadow) contactShadow.gameObject.SetActive(mode == Mode.Realistic || mode == Mode.StickFigure);
+            // Same contact shadow under every representation (it adds grounding, not direction).
+            if (contactShadow) contactShadow.gameObject.SetActive(true);
+            if (footShadowL) footShadowL.gameObject.SetActive(true);
+            if (footShadowR) footShadowR.gameObject.SetActive(true);
             if (avatar)
             {
                 if (!avatar.gameObject.activeSelf) avatar.gameObject.SetActive(true);
@@ -198,7 +260,7 @@ namespace WalkingEyeExperiment
         /// <summary>Update the joint renderings, optionally preserving the path-derived figure root and heading.</summary>
         public void SetPose(Vector3[] world, bool updateRoot)
         {
-            Vector3 head = (world[MocapClipLibrary.Head] + world[MocapClipLibrary.HeadTop]) * .5f;
+            Vector3 head = (world[MocapClipLibrary.LEar] + world[MocapClipLibrary.REar]) * .5f;
             Vector3 neck = (world[MocapClipLibrary.LShoulder] + world[MocapClipLibrary.RShoulder]) * .5f;
             Vector3 pelvis = (world[MocapClipLibrary.LHip] + world[MocapClipLibrary.RHip]) * .5f;
             // The figure's root follows the pelvis on the ground and its walking heading (used by the research logger).
@@ -209,11 +271,18 @@ namespace WalkingEyeExperiment
             if (updateRoot)
                 transform.SetPositionAndRotation(new Vector3(root.x, Mathf.Min(world[MocapClipLibrary.LToe].y, world[MocapClipLibrary.RToe].y), root.z),
                     fwd.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(fwd.normalized, Vector3.up) : transform.rotation);
+            float groundY = float.IsNaN(GroundY)
+                ? Mathf.Min(world[MocapClipLibrary.LToe].y, world[MocapClipLibrary.RToe].y)
+                : GroundY;
             if (contactShadow)
             {
-                contactShadow.localPosition = new Vector3(0f, .008f, 0f);
-                contactShadow.localRotation = Quaternion.identity;
+                // Under the pelvis on the floor; circular and not rotated with the body, so it carries no heading.
+                Vector3 sp = transform.position; sp.y = groundY;
+                contactShadow.position = sp + Vector3.up * .008f;
+                contactShadow.rotation = Quaternion.identity;
             }
+            PlaceFootShadow(footShadowL, footShadowRendererL, world[MocapClipLibrary.LAnkle], world[MocapClipLibrary.LToe], groundY);
+            PlaceFootShadow(footShadowR, footShadowRendererR, world[MocapClipLibrary.RAnkle], world[MocapClipLibrary.RToe], groundY);
             for (int j = 0; j < Joints.Length; j++) Joints[j].position = world[j];
             headCentre.position = head;
 
@@ -223,7 +292,7 @@ namespace WalkingEyeExperiment
                 float s = pointDiameter;
                 for (int i = 0; i < PointJoints.Length; i++)
                 {
-                    points[i].position = PointJoints[i] < 0 ? head : world[PointJoints[i]];
+                    points[i].position = world[PointJoints[i]];
                     points[i].rotation = Quaternion.identity;
                     SetWorldScale(points[i], new Vector3(s, s, s));
                 }
@@ -255,6 +324,7 @@ namespace WalkingEyeExperiment
 
         void OnDestroy()
         {
+            if (!Application.isPlaying) { if (material) DestroyImmediate(material); if (shadowMaterial) DestroyImmediate(shadowMaterial); if (shadowTexture) DestroyImmediate(shadowTexture); return; }
             if (material) Destroy(material);
             if (shadowMaterial) Destroy(shadowMaterial);
             if (shadowTexture) Destroy(shadowTexture);

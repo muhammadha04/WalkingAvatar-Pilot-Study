@@ -1,0 +1,25 @@
+# Excluded from the stimulus set by a-priori technical criteria (not by any body-cue measure):
+#  approach < 2.0 s of steady straight walking before T0; walker stops (smoothed hips speed < 0.4 m/s within T0..T0+2.5 s);
+#  hips drop > 10 cm (crouch/kneel); approach speed outside 0.8-1.9 m/s. CMU 16_17/16_18 also float ~12 cm on HD Aaron (CMU rest pose not yet calibrated).
+LAFAN1_walk1_subject1_L83_t110 approach speed 1.98 m/s
+LAFAN1_walk1_subject5_L40_t112 approach 1.63 s < 2.0 s
+LAFAN1_walk2_subject1_R41_t109 approach 1.80 s < 2.0 s; stops after T0 (min speed 0.36 m/s)
+LAFAN1_walk2_subject1_L26_t209 hips drop 15 cm (crouch/kneel)
+LAFAN1_walk2_subject3_L106_t14 stops after T0 (min speed 0.03 m/s); approach speed 0.71 m/s
+LAFAN1_walk2_subject3_L35_t172 stops after T0 (min speed 0.04 m/s); hips drop 37 cm (crouch/kneel)
+LAFAN1_walk2_subject3_R90_t206 stops after T0 (min speed 0.19 m/s); hips drop 20 cm (crouch/kneel); approach speed 2.13 m/s
+LAFAN1_walk2_subject4_L43_t88 stops after T0 (min speed 0.23 m/s); approach speed 0.72 m/s
+LAFAN1_walk2_subject4_R28_t134 hips drop 10 cm (crouch/kneel)
+LAFAN1_walk2_subject4_R100_t202 approach 1.90 s < 2.0 s; approach speed 2.40 m/s
+LAFAN1_walk3_subject1_R52_t237 approach 1.60 s < 2.0 s
+LAFAN1_walk3_subject4_R78_t157 stops after T0 (min speed 0.19 m/s)
+LAFAN1_walk4_subject1_L67_t115 approach 1.60 s < 2.0 s; approach speed 0.67 m/s
+CMU_16_17_L87_t2 approach 1.72 s < 2.0 s
+CMU_16_18_L83_t2 approach 1.84 s < 2.0 s
+# Added after measuring absolute posture through the approach (trunk lean = shoulder-centre-to-hip line from
+# vertical; head pitch = head forward axis from horizontal). Criteria: trunk lean <= 12 deg, |head pitch| <= 25 deg.
+# These are postural-naturalness criteria. They say nothing about head YAW, which carries the anticipatory cue.
+LAFAN1_walk4_subject1_R101_t154 trunk leans 44 deg forward with the head pitched 41 deg down and the head at 1.2 m instead of 1.6 m - a crouched/sneaking gait, not walking
+LAFAN1_walk3_subject4_L85_t230 head pitched 38 deg down through the whole approach (walker looking at the floor)
+LAFAN1_walk1_subject1_S_t251__Straight trunk leans 19 deg forward with the head 28 deg down
+LAFAN1_walk3_subject2_S_t103__Straight head pitched 63 deg down through the approach

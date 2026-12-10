@@ -1,0 +1,3 @@
+# Trajectory-change onset T0 per take (seconds in the take), from the frame-by-frame onset analysis
+# (IntegrationEvidence/motion_validation). Format: <take> <T0 s> <method>
+Guide_L90c 13.050 first departure of the gait-template-removed hips heading (counter-deflection), frame-validated; displacement/heading change-points 13.17/13.20 s

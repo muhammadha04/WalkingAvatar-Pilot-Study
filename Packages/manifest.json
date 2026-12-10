@@ -50,6 +50,7 @@
     "com.unity.modules.vr": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0",
-    "com.pupil-labs.neon-xr.core": "file:com.pupil-labs.neon-xr.core"
+    "com.pupil-labs.neon-xr.core": "file:com.pupil-labs.neon-xr.core",
+    "com.soupday.cc3_unity_tools": "file:../ExternalPackages/com.soupday.cc3_unity_tools"
   }
 }
