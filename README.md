@@ -28,9 +28,6 @@ measured movement onset.
 
 ![Three representations, 30° right turn](docs/images/representations_turn_right_30.png)
 
-**Step up** — the step conditions use CMU stair recordings as temporary placeholders.
-
-![Three representations, step up](docs/images/representations_step_up.png)
 
 ## Simulated visual field loss
 
