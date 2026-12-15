@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using PerceptionPilot;
+using WalkingEyeExperiment;
 
 namespace WalkingEyeExperiment.UI
 {
@@ -28,6 +29,29 @@ namespace WalkingEyeExperiment.UI
         public bool SimulatedFieldLoss = true;
         public int FieldOfViewDeg = 15;
         public bool DevelopmentMode = true;
+
+        // ── experimental environment ────────────────────────────────────────────
+        // Open space is the default for development and pilot testing; the corridor is kept as an alternative.
+        public SceneEnvironment Environment = SceneEnvironment.OpenSpace;
+        public float TileSizeMeters = 1.0f;
+        public float TileContrast = 0.26f;
+        public float FloorBrightness = 0.655f;
+        public float LightIntensity = 0.85f;
+        public bool CastBodyShadow;           // off: a cast silhouette would re-expose body shape in point-light
+        public string SkyboxResource = "Environment/OpenSky";
+
+        /// <summary>Pushes the environment settings onto the live scene. Call after any of them changes.</summary>
+        public void ApplyEnvironment()
+        {
+            OpenSpaceEnvironment.TileSizeMeters = TileSizeMeters;
+            OpenSpaceEnvironment.TileContrast = TileContrast;
+            OpenSpaceEnvironment.FloorColour = new UnityEngine.Color(FloorBrightness, FloorBrightness * 0.985f, FloorBrightness * 0.946f);
+            OpenSpaceEnvironment.LightIntensity = LightIntensity;
+            OpenSpaceEnvironment.CastBodyShadow = CastBodyShadow;
+            OpenSpaceEnvironment.SkyboxResource = SkyboxResource;
+            if (Environment == SceneEnvironment.OpenSpace) { OpenSpaceEnvironment.Ensure(); OpenSpaceEnvironment.Apply(); }
+            else OpenSpaceEnvironment.Teardown();
+        }
 
         public int TotalTrials => Representations.Count * Conditions.Count * Repetitions;
 

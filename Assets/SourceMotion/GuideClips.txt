@@ -1,11 +1,8 @@
 # display character for every clip (HD Aaron, CC/iC Unity Tools build)
 character: Assets/GuideCharacterCC/Prefabs/Guide_L60.prefab
-LAFAN1_walk1_subject1_L78_t20
-LAFAN1_walk1_subject1_S_t203__Straight
-LAFAN1_walk1_subject5_L109_t10
-LAFAN1_walk2_subject4_L58_t155
-LAFAN1_walk2_subject4_L80_t165
-LAFAN1_walk3_subject2_R29_t88
-LAFAN1_walk3_subject2_R96_t117
-LAFAN1_walk3_subject4_S_t12__Straight
-LAFAN1_walk3_subject4_S_t45__Straight
+HOLD_30L_S0_normal_walk_0
+HOLD_30R_S0_normal_walk_0
+HOLD_60L_S5_normal_walk_0
+HOLD_60R_S5_normal_walk_0
+HOLD_90L_u4_normal_walk
+HOLD_90R_u4_normal_walk

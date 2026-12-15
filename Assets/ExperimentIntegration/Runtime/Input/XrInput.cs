@@ -31,6 +31,13 @@ namespace WalkingEyeExperiment
         /// <summary>A push is only an answer when one axis clearly dominates; this keeps a diagonal flick out.</summary>
         public const float DominanceRatio = 1.5f;
 
+        // ── scripted input, for the automated Play Mode self-test ────────────────────────────────────────
+        // When ScriptedInput is on, these replace the hardware reading for one frame each, so the test drives
+        // exactly the same code path a participant's button press would. Off in every normal session.
+        public static bool ScriptedInput;
+        public static bool ScriptDetect, ScriptContinue;
+        public static ResponseDirection ScriptDirection = ResponseDirection.None;
+
         static XrInput instance;
         public static XrInput I
         {
@@ -159,6 +166,15 @@ namespace WalkingEyeExperiment
             }
 
             aHeld = aNow; bHeld = bNow; triggerHeld = trigNow;
+
+            if (ScriptedInput)
+            {
+                // One-shot, matching the edge-triggered hardware semantics: the test sets a flag, the next
+                // frame consumes it. Applied after the hardware pass so a connected controller cannot fight it.
+                if (ScriptDetect) { DetectPressed = true; ScriptDetect = false; }
+                if (ScriptContinue) { AnyContinue = true; ScriptContinue = false; }
+                if (ScriptDirection != ResponseDirection.None) { Direction = ScriptDirection; ScriptDirection = ResponseDirection.None; }
+            }
         }
 
         /// <summary>A detects; the right thumbstick answers. No raycasting and no pointing, by design: a participant

@@ -95,6 +95,9 @@ namespace WalkingEyeExperiment.Editor
 
                 scene = EditorSceneManager.NewPreviewScene();
                 var figure = MocapFigure.Create(MocapFigure.Mode.PointLight);
+                string dots = Arg("dots", "");
+                if (dots == "black") figure.SetColour(new Color(.05f, .05f, .06f, 1f));
+                else if (dots == "white") figure.SetColour(new Color(.96f, .98f, 1f, 1f));
                 created.Add(figure.gameObject);
                 SceneManager.MoveGameObjectToScene(figure.gameObject, scene);
                 var driver = MocapAvatarDriver.Create(prefab, rig);
@@ -103,11 +106,26 @@ namespace WalkingEyeExperiment.Editor
 
                 // Controlled environment: uniform grey floor and background, one light from behind the participant along the
                 // walking axis (left-right symmetric), so mirrored trials are lit identically.
+                // env=open renders the open experimental space the participant actually sits in; env=flat keeps the
+                // original uniform grey backdrop, which the silhouette measurement below depends on.
+                bool openEnv = Arg("env", "flat") == "open";
                 var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); created.Add(floor);
                 UnityEngine.Object.DestroyImmediate(floor.GetComponent<Collider>());
-                floor.transform.localScale = new Vector3(4, 1, 4); floor.transform.position = new Vector3(0, 0, 8);
-                var fm = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color")) { color = new Color(.42f, .43f, .45f) };
-                if (fm.HasProperty("_BaseColor")) fm.SetColor("_BaseColor", new Color(.42f, .43f, .45f));
+                Material fm; Texture2D tileTex = null;
+                if (openEnv)
+                {
+                    float half = OpenSpaceEnvironment.GroundHalfExtent;
+                    floor.transform.localScale = new Vector3(half / 5f, 1, half / 5f);
+                    floor.transform.position = Vector3.zero;
+                    tileTex = OpenSpaceEnvironment.CreateTileTexture();
+                    fm = OpenSpaceEnvironment.CreateFloorMaterial(tileTex, half);
+                }
+                else
+                {
+                    floor.transform.localScale = new Vector3(4, 1, 4); floor.transform.position = new Vector3(0, 0, 8);
+                    fm = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color")) { color = new Color(.42f, .43f, .45f) };
+                    if (fm.HasProperty("_BaseColor")) fm.SetColor("_BaseColor", new Color(.42f, .43f, .45f));
+                }
                 floor.GetComponent<MeshRenderer>().sharedMaterial = fm;
                 SceneManager.MoveGameObjectToScene(floor, scene);
                 var lightGo = new GameObject("Key light"); created.Add(lightGo);
@@ -119,8 +137,33 @@ namespace WalkingEyeExperiment.Editor
                 var cam = camGo.AddComponent<Camera>(); cam.enabled = false; cam.scene = scene;
                 cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.30f, .31f, .33f);
                 cam.fieldOfView = 60f; cam.nearClipPlane = .05f; cam.farClipPlane = 60f;
+                if (openEnv)
+                {
+                    // A preview scene does not use the global RenderSettings skybox, so the sky is attached to this
+                    // camera instead. The far plane has to clear the ground mesh or its edge would show.
+                    cam.farClipPlane = OpenSpaceEnvironment.GroundHalfExtent * 2.5f;
+                    var skyMat = OpenSpaceEnvironment.CreateSkyInstance();
+                    if (skyMat != null)
+                    {
+                        camGo.AddComponent<Skybox>().material = skyMat;
+                        cam.clearFlags = CameraClearFlags.Skybox;
+                    }
+                    else
+                    {
+                        cam.backgroundColor = OpenSpaceEnvironment.FloorColour;
+                        log.AppendLine("WARNING open environment: Environment/OpenSky.mat is missing, so a flat sky colour was used. Run Walking Study > Environment > Build open-space assets.");
+                    }
+                    light.intensity = OpenSpaceEnvironment.LightIntensity;
+                    light.shadows = OpenSpaceEnvironment.CastBodyShadow ? LightShadows.Soft : LightShadows.None;
+                    lightGo.transform.rotation = Quaternion.Euler(62f, 35f, 0f);
+                }
                 camGo.transform.SetPositionAndRotation(new Vector3(0, eye, 0), Quaternion.Euler(8f, 0, 0));
                 SceneManager.MoveGameObjectToScene(camGo, scene);
+                // follow=<metres> reproduces LeaderFollowCamera instead of leaving the camera at the origin. Without
+                // it a frame well before T0 shows the walker on top of the participant, because a static camera does
+                // not hold the following distance the real trial holds; such a frame is not the participant's view.
+                float followDist = float.Parse(Arg("follow", "0"), C);
+                bool camSeeded = false; float camZLast = 0f;
 
                 // Trial placement exactly as PerceptionPilotDemoRunner.RunTrial: T0 hips at the junction dist ahead.
                 var pose = new Vector3[MocapClipLibrary.JointNames.Length];
@@ -144,10 +187,29 @@ namespace WalkingEyeExperiment.Editor
                 for (int m = 0; m < modes.Length; m++)
                 {
                     figure.SetMode(modes[m]);
+                    // The forward-only clamp is per playback, not per render job: without this reset the second
+                    // and third representations inherit the camera position the first one ended at, and their
+                    // early frames come out empty.
+                    camSeeded = false; camZLast = 0f;
                     for (int i = 0; i < times.Length; i++)
                     {
                         float t = clip.T0 + times[i];
                         clip.Sample(t, pose);
+                        if (followDist > 0f)
+                        {
+                            // One scalar only: distance along the trial's initial walking axis (+Z here). Yaw, pitch,
+                            // roll, lateral position and height stay locked, and the camera never moves backwards,
+                            // exactly as the runtime camera behaves.
+                            float hipsZ = (origin + pose[MocapClipLibrary.Hips]).z;
+                            // No clamp at z=0. Clamping there put the camera at the origin whenever the walker
+                            // started nearer than followDist, so the first frame showed the walker on top of the
+                            // participant and cropped. The runtime camera holds the distance from wherever the rig
+                            // actually starts, so the preview must too.
+                            float camZ = hipsZ - followDist;
+                            if (camSeeded) camZ = Mathf.Max(camZLast, camZ);   // forward-only, as LeaderFollowCamera is
+                            camSeeded = true; camZLast = camZ;
+                            camGo.transform.position = new Vector3(0f, eye, camZ);
+                        }
                         for (int k = 0; k < pose.Length; k++) world[k] = origin + pose[k];
                         figure.SetPose(world);
                         List<GameObject> baked = null;
@@ -174,7 +236,10 @@ namespace WalkingEyeExperiment.Editor
                         File.WriteAllBytes(Path.Combine(OutDir, $"{tag}_{modes[m]}_{times[i] * 1000:+0;-0}ms.png"), shot.EncodeToPNG());
                         // Silhouette: pixels clearly different from the background and the floor (figure + its contact shadow).
                         var px = shot.GetPixels(); double sx = 0, sy = 0; int cnt = 0, x0 = W, x1 = -1, y0 = H, y1 = -1;
-                        var floorCol = fm.color;
+                        // Against the tiled floor there is no single background colour, so the silhouette statistic is
+                        // not defined; the frames are still written, the measurement is skipped.
+                        if (openEnv) { File.AppendAllText(csv, string.Join(",", tag, clip.info.id, clip.maneuver, clip.info.sourceTake, clip.info.mirrored ? 1 : 0, MocapFigure.Profile, modes[m], times[i].ToString("0.000", C), "", "", "", "", "", "", "") + "\n"); continue; }
+                        var floorCol = fm.HasProperty("_BaseColor") ? fm.GetColor("_BaseColor") : fm.color;
                         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
                         {
                             var c = px[y * W + x];

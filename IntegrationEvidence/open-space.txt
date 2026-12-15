@@ -1,0 +1,4 @@
+2026-12-11T03:22:00.1354525+02:00 SKY OK: Assets/ExperimentIntegration/Resources/Environment/OpenSky.mat (Skybox/Procedural, no sun disc)
+2026-12-11T03:25:21.4019520+02:00 SKY OK: Assets/ExperimentIntegration/Resources/Environment/OpenSky.mat (Skybox/Procedural, no sun disc)
+2026-12-11T03:27:54.0866477+02:00 SKY OK: Assets/ExperimentIntegration/Resources/Environment/OpenSky.mat (Skybox/Procedural, no sun disc)
+2026-12-11T03:30:28.6093978+02:00 SKY OK: Assets/ExperimentIntegration/Resources/Environment/OpenSky.mat (Skybox/Panoramic, generated neutral gradient, no sun and no landmarks)

@@ -126,6 +126,15 @@ namespace WalkingEyeExperiment
                 DisablePassthroughForVirtualScene();
                 CreateCorridorPreview();
             }
+            // The scene's built-in corridor is visible from the moment Play starts, before any menu choice is
+            // made, so without this the researcher sets up the session inside the corridor and only sees the
+            // open space once a trial begins. Open space is the development and pilot default, so build it now.
+            if(!passthroughRoom)
+            {
+                studyConfig=studyConfig ?? new UI.StudyConfig();
+                if(studyConfig.Environment==SceneEnvironment.OpenSpace) studyConfig.ApplyEnvironment();
+            }
+
             // This saved avatar is an editor placement reference only. Never show it in
             // the headset; the live mocap figure is the sole avatar in the app.
             var savedReference=GameObject.Find("Corridor Center Avatar Preview");
@@ -410,6 +419,20 @@ namespace WalkingEyeExperiment
         void BeginPerceptionPilotDemo()
         {
             ExperimentStarted=true;
+            // The open space is built at runtime, and until now only the menu's environment screen built it. A
+            // session started by any other route - the researcher interface, the automated self-test, or
+            // BeginExperiment called directly - therefore ran with no floor at all. Guarantee it here instead,
+            // so the entry path cannot change what the participant stands on.
+            studyConfig=studyConfig ?? new UI.StudyConfig();
+            if(studyConfig.Environment!=SceneEnvironment.Passthrough)
+            {
+                DisablePassthroughForVirtualScene();
+                passthroughRoom=false;
+                useVirtualCorridorEnvironment=true;
+                MocapFigure.Profile=DemoProfile.ProfileFor(false);
+                studyConfig.ApplyEnvironment();
+                Debug.Log($"[SeatedPlatform] session environment = {studyConfig.Environment}");
+            }
             if(corridorPreviewAvatar) corridorPreviewAvatar.SetActive(false);
             if(startMenuCanvas) startMenuCanvas.gameObject.SetActive(false);
             // Only the old menu's canvas was hidden here, so the step-by-step menu stayed up and the walker went
@@ -786,7 +809,21 @@ namespace WalkingEyeExperiment
                 DisablePassthroughForVirtualScene();
                 // the demonstration keeps real soft shadows in the virtual room too
                 MocapFigure.Profile=DemoProfile.ProfileFor(false);
-                EnsureDemoShadowLight();
+                if(studyConfig!=null && studyConfig.Environment==SceneEnvironment.OpenSpace)
+                {
+                    // Open space is the default for development and pilot testing. No EnsureDemoShadowLight here:
+                    // the open space brings its own even lighting, and its directional light deliberately casts no
+                    // shadow, because a cast body shadow would put the walker's silhouette on the floor and give the
+                    // point-light condition back the shape information it exists to remove.
+                    if(corridorEnvironmentRoot) corridorEnvironmentRoot.SetActive(false);
+                    studyConfig.ApplyEnvironment();
+                }
+                else
+                {
+                    OpenSpaceEnvironment.Teardown();
+                    if(corridorEnvironmentRoot) corridorEnvironmentRoot.SetActive(true);
+                    EnsureDemoShadowLight();
+                }
             }
             Debug.Log($"[SeatedPlatform] environment = {(passthrough ? "passthrough room" : "virtual room")}, stimulus profile = {MocapFigure.Profile}");
         }
@@ -922,6 +959,7 @@ namespace WalkingEyeExperiment
         void CreateCorridorPreview()
         {
             if (corridorEnvironmentRoot) return;
+            if (studyConfig != null && studyConfig.Environment == SceneEnvironment.OpenSpace) { studyConfig.ApplyEnvironment(); return; }
             var source = Resources.Load<GameObject>("ExperimentEnvironment/office");
             if (!source)
             {

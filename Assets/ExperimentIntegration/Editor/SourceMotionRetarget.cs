@@ -121,8 +121,17 @@ namespace WalkingEyeExperiment.Editor
                     bool straight = ev.id.EndsWith("__Straight", StringComparison.OrdinalIgnoreCase);
                     if (!straight)
                         onsets.AppendLine($"{ev.id} {ev.t0.ToString("0.0000", C)} first departure of the gait-template-removed hips path in the original recording (source analysis, {ev.source} {ev.trial} at {ev.t0InTrial.ToString("0.000", C)} s)");
-                    string src = ev.source == "LAFAN1" ? $"Ubisoft La Forge Animation Dataset (LAFAN1) {ev.trial}.bvh, {ev.excerptStartInTrial.ToString("0.000", C)}-{(ev.excerptStartInTrial + (ev.frames - 1) / ev.fps).ToString("0.000", C)} s"
-                                                          : $"CMU Graphics Lab Motion Capture Database trial {ev.trial} (cgspeed BVH), {ev.excerptStartInTrial.ToString("0.000", C)}-{(ev.excerptStartInTrial + (ev.frames - 1) / ev.fps).ToString("0.000", C)} s";
+                    string window = $"{ev.excerptStartInTrial.ToString("0.000", C)}-{(ev.excerptStartInTrial + (ev.frames - 1) / ev.fps).ToString("0.000", C)} s";
+                    // Attribution has to name the real source: these are differently licensed datasets, and
+                    // CC BY 4.0 requires correct credit. Anything unknown says so rather than guessing.
+                    string src = ev.source == "LAFAN1"
+                        ? $"Ubisoft La Forge Animation Dataset (LAFAN1) {ev.trial}.bvh, {window}"
+                        : ev.source == "CMU"
+                        ? $"CMU Graphics Lab Motion Capture Database trial {ev.trial} (cgspeed BVH), {window}"
+                        : ev.source != null && ev.source.StartsWith("Zenodo")
+                        ? $"Full-Body 3D Human Gait Dataset (Zenodo 12818935, CC BY 4.0), Xsens Awinda 60 Hz, {ev.trial}, {window}; "
+                          + "joint rotations derived from segment positions; head orientation ESTIMATED, not measured"
+                        : $"{ev.source} {ev.trial}, {window}";
                     index.AppendLine($"{ev.id} | {ev.source}:{ev.trial} | {src} | {ev.license}");
                     report.AppendLine($"OK {ev.id}: {ev.frames} frames @ {ev.fps:0} Hz, {clip.length:0.00} s, T0 {ev.t0:0.000} s, approach {ev.approachBeforeT0:0.00} s, turn {ev.turnDeg:+0.0;-0.0}° {note}");
                 }

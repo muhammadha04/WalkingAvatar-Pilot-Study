@@ -68,3 +68,6 @@ push_to_github.bat
 /Backups/
 /IntegrationEvidence/old_guide_takes_2026-12-05/
 /IntegrationEvidence/ccic_unity_tools_2.2.7.tgz
+
+# HOLD dataset: 3.25 GB of third-party CC BY 4.0 motion, kept locally for screening only
+/SourceMotionData/hold/

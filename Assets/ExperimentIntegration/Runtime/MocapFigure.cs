@@ -22,7 +22,9 @@ namespace WalkingEyeExperiment
 
         [Tooltip("Dot diameter in metres (0.04 m is ~0.57° at 4 m).")] public float pointDiameter = .04f;
         [Tooltip("Stick thickness in metres.")] public float stickWidth = .025f;
-        public Color color = new Color(.96f, .98f, 1f, 1f);
+        // Black by default: against the light open-space floor it is markedly more legible than white, in both
+        // the point-light and the stick-figure condition. Change with SetColour, or dots=white in the renderer.
+        public Color color = new Color(.05f, .05f, .06f, 1f);
 
         public Mode CurrentMode { get; private set; }
         /// <summary>Applies to every figure; set before the session starts (the experiment uses Controlled).</summary>
@@ -131,6 +133,16 @@ namespace WalkingEyeExperiment
             for (int i = 0; i < Sticks.GetLength(0); i++) sticks.Add(MakePrimitive(PrimitiveType.Cylinder, stickRoot, "Stick " + i));
             BuildContactShadow();
             pose = new Vector3[Joints.Length];
+        }
+
+        /// <summary>Recolour every mark of the figure. Point-light and stick-figure marks share one material, so
+        /// contrast against the floor can be set without touching geometry or timing.</summary>
+        public void SetColour(Color c)
+        {
+            color = c;
+            if (material == null) return;
+            material.color = c;
+            if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", c);
         }
 
         void BuildContactShadow()

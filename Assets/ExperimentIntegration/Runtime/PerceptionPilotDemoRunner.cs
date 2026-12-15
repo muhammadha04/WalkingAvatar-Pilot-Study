@@ -46,6 +46,10 @@ namespace WalkingEyeExperiment
         public float leadInJitter = .4f;
         [Tooltip("Repetitions per condition per representation. 3 x 8 x 6 = 144 trials.")]
         public int repetitions = 6;
+        /// <summary>Test-only: when above zero this replaces <see cref="repetitions"/>, so the automated self-test
+        /// can run the whole flow in a short session. Zero in every normal run.</summary>
+        public static int RepetitionsOverride;
+        int EffectiveRepetitions => RepetitionsOverride > 0 ? RepetitionsOverride : repetitions;
         [Tooltip("Practice trials; capped to one per available maneuver when maneuvers are missing.")]
         public int practiceTrials = 9;
         public int catchTrialsPerSubBlock = 2;
@@ -54,6 +58,15 @@ namespace WalkingEyeExperiment
         public bool tunnelSimulationEnabled = true;
 
         public bool IsRunning { get; private set; }
+
+        // ── read-only progress, for the automated self-test and the live dashboard ──────────────────────
+        public ExperimentState CurrentState => state.State;
+        public int TrialsStarted { get; private set; }
+        public int TrialsAnswered { get; private set; }
+        public int TrialsMissed { get; private set; }
+        public string LastClipId { get; private set; }
+        public ManeuverType LastManeuver { get; private set; }
+        public MocapFigure.Mode LastMode { get; private set; }
         public event Action Finished;
 
         /// <summary>The eight movement conditions of the detection protocol. Straight is deliberately absent: the
@@ -372,9 +385,13 @@ namespace WalkingEyeExperiment
             if (!state.To(ExperimentState.TrialPreparation) && !state.RecoverToTrialStart())
             { state.Abort("the trial loop could not be restarted"); IsRunning = false; yield break; }
             trialNumber++;
+            TrialsStarted++;
             var avatarMode = AppearanceForCondition(block.condition);
+            LastClipId = trial.clip != null ? trial.clip.info.id : "(none)";
+            LastManeuver = trial.maneuver;
             bool simulatedRp = block.simulatedRp;
             figure.SetMode(avatarMode);
+            LastMode = avatarMode;
             SetField(simulatedRp);
             if (!(figure.Avatar && figure.Avatar.Prepare(trial.clip)))
                 Debug.LogError("[Pilot] Realistic avatar cannot play " + trial.clip.info.id);
@@ -476,6 +493,7 @@ namespace WalkingEyeExperiment
                     yield return new WaitForSecondsRealtime(.22f);
                     responseUI.SetVisible(false);
                 }
+                TrialsAnswered++;
                 state.EndTrial(TrialOutcome.Answered);
             }
             else
@@ -483,6 +501,7 @@ namespace WalkingEyeExperiment
                 // The clip ran out before the participant pressed. Recorded as a missing response, never dropped.
                 responseResult = default;
                 responseRt = double.NaN; responseUtc = "";
+                TrialsMissed++;
                 state.EndTrial(TrialOutcome.MissingResponse);
             }
             HideAvatar();
@@ -641,10 +660,10 @@ namespace WalkingEyeExperiment
                     int next = rng.Next(clips.Count);
                     var cells = new List<int>();
                     if (developerFixedCutoff)
-                        foreach (int cutoff in cutoffs) for (int r = 0; r < repetitions; r++) cells.Add(cutoff);
+                        foreach (int cutoff in cutoffs) for (int r = 0; r < EffectiveRepetitions; r++) cells.Add(cutoff);
                     else
                         // Detection task: no cutoffs, so a cell is simply one repetition of this condition.
-                        for (int r = 0; r < repetitions; r++) cells.Add(0);
+                        for (int r = 0; r < EffectiveRepetitions; r++) cells.Add(0);
                     Shuffle(cells);
                     foreach (int cutoff in cells) trials.Add(new Trial { maneuver = maneuver, cutoffMs = cutoff, clip = clips[next++ % clips.Count] });
                 }

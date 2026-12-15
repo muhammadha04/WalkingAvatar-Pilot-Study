@@ -5659,6 +5659,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Corridor Center Avatar Preview
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: ea01b9c60a6e30b4a89c97f11fa3a265, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: ea01b9c60a6e30b4a89c97f11fa3a265, type: 3}
       propertyPath: m_Controller
       value: 
@@ -5769,6 +5773,7 @@ MonoBehaviour:
   showStatus: 1
   passthroughRoom: 0
   requireStartMenu: 1
+  useNewMenu: 1
   requireValidGazeToStart: 1
   selectedGazeSource: 0
   participantNumber: 1
@@ -5825,7 +5830,7 @@ MonoBehaviour:
   raycastDistance: 30
   environmentMask:
     serializedVersion: 2
-    m_Bits: 4294967291
+    m_Bits: 3195
   useSyntheticGaze: 0
   syntheticAnglesDegrees: {x: 0, y: 0}
 --- !u!4 &942872520

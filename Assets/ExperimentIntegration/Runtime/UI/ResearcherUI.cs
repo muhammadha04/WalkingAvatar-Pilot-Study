@@ -14,7 +14,7 @@ namespace WalkingEyeExperiment.UI
     /// origin with y growing downward, so the code reads in the same order as the screen.</summary>
     public sealed class ResearcherUI : MonoBehaviour
     {
-        public enum Screen { Overview, Experiment, MotionInspector, EyeTracking, Results }
+        public enum Screen { Overview, Experiment, Environment, MotionInspector, EyeTracking, Results }
 
         public const float DesignWidth = 1280f, DesignHeight = 900f, SidebarWidth = 230f;
         const float Pad = 28f;
@@ -105,6 +105,7 @@ namespace WalkingEyeExperiment.UI
         {
             switch (s)
             {
+                case Screen.Environment: return "Environment";
                 case Screen.MotionInspector: return "Motion inspector";
                 case Screen.EyeTracking: return "Eye tracking";
                 default: return s.ToString();
@@ -124,6 +125,7 @@ namespace WalkingEyeExperiment.UI
             {
                 case Screen.Overview: BuildOverview(); break;
                 case Screen.Experiment: BuildExperiment(); break;
+                case Screen.Environment: BuildEnvironment(); break;
                 case Screen.MotionInspector: BuildMotionInspector(); break;
                 case Screen.EyeTracking: BuildEyeTracking(); break;
                 case Screen.Results: BuildResults(); break;
@@ -301,6 +303,77 @@ namespace WalkingEyeExperiment.UI
             Button(content, ContentX + bw + 16f, 762f, bw, 48f,
                 canRunFormal ? "Start session" : "Start session (development)", true,
                 () => StartSession?.Invoke(), canRunFormal || Config.DevelopmentMode);
+        }
+
+        /// <summary>
+        /// The participant's surroundings. Every setting here applies identically to all three representations:
+        /// the environment is held constant so that what differs between conditions is only how the walker is drawn.
+        /// </summary>
+        void BuildEnvironment()
+        {
+            Heading("Environment", "What the participant sees around the walker");
+
+            var pick = CardAt(110f, 120f, "Scene", "Scene");
+            float pw = (ContentW - DesignSystem.CardPadding * 2f - 10f) / 2f;
+            Chip(pick, DesignSystem.CardPadding, 54f, pw, 46f, "Open space",
+                Config.Environment == SceneEnvironment.OpenSpace,
+                () => { Config.Environment = SceneEnvironment.OpenSpace; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            Chip(pick, DesignSystem.CardPadding + pw + 10f, 54f, pw, 46f, "Corridor",
+                Config.Environment == SceneEnvironment.Corridor,
+                () => { Config.Environment = SceneEnvironment.Corridor; Config.ApplyEnvironment(); Show(Screen.Environment); });
+
+            var floor = CardAt(246f, 190f, "Floor", "Floor");
+            float cw = (ContentW - DesignSystem.CardPadding * 2f - 20f) / 3f;
+            float[] sizes = { 0.5f, 1.0f, 2.0f };
+            string[] sizeNames = { "0.5 m tiles", "1 m tiles", "2 m tiles" };
+            for (int k = 0; k < 3; k++)
+            {
+                float v = sizes[k];
+                Chip(floor, DesignSystem.CardPadding + k * (cw + 10f), 54f, cw, 40f, sizeNames[k],
+                    Mathf.Approximately(Config.TileSizeMeters, v),
+                    () => { Config.TileSizeMeters = v; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            }
+            float[] contrasts = { 0.14f, 0.26f, 0.45f };
+            string[] contrastNames = { "Faint lines", "Medium lines", "Strong lines" };
+            for (int k = 0; k < 3; k++)
+            {
+                float v = contrasts[k];
+                Chip(floor, DesignSystem.CardPadding + k * (cw + 10f), 102f, cw, 40f, contrastNames[k],
+                    Mathf.Approximately(Config.TileContrast, v),
+                    () => { Config.TileContrast = v; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            }
+            float[] brights = { 0.52f, 0.655f, 0.78f };
+            string[] brightNames = { "Darker floor", "Neutral floor", "Lighter floor" };
+            for (int k = 0; k < 3; k++)
+            {
+                float v = brights[k];
+                Chip(floor, DesignSystem.CardPadding + k * (cw + 10f), 150f, cw, 40f, brightNames[k],
+                    Mathf.Approximately(Config.FloorBrightness, v),
+                    () => { Config.FloorBrightness = v; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            }
+
+            var light = CardAt(452f, 150f, "Lighting", "Lighting and sky");
+            float[] lights = { 0.6f, 0.85f, 1.15f };
+            string[] lightNames = { "Dim", "Normal", "Bright" };
+            for (int k = 0; k < 3; k++)
+            {
+                float v = lights[k];
+                Chip(light, DesignSystem.CardPadding + k * (cw + 10f), 54f, cw, 40f, lightNames[k],
+                    Mathf.Approximately(Config.LightIntensity, v),
+                    () => { Config.LightIntensity = v; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            }
+            Chip(light, DesignSystem.CardPadding, 102f, cw, 40f, "Gradient sky",
+                Config.SkyboxResource == "Environment/OpenSky",
+                () => { Config.SkyboxResource = "Environment/OpenSky"; Config.ApplyEnvironment(); Show(Screen.Environment); });
+            Chip(light, DesignSystem.CardPadding + cw + 10f, 102f, cw, 40f, "Flat sky",
+                string.IsNullOrEmpty(Config.SkyboxResource),
+                () => { Config.SkyboxResource = ""; Config.ApplyEnvironment(); Show(Screen.Environment); });
+
+            var note = CardAt(618f, 150f, "Notes", "Constraints");
+            StatusRow(note, 52f, "Floor position", "Fixed in world coordinates", DesignSystem.Success);
+            StatusRow(note, 82f, "Body shadow", Config.CastBodyShadow ? "ON - leaks shape into point-light" : "Off",
+                Config.CastBodyShadow ? DesignSystem.Error : DesignSystem.Success);
+            StatusRow(note, 112f, "Applies to", "All three representations identically", DesignSystem.Success);
         }
 
         // ── the remaining screens ────────────────────────────────────────────────
