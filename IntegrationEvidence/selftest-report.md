@@ -1,8 +1,8 @@
 # Walking study - automated Play Mode self-test
 
-Run 2026-12-17 01:51:58  |  Unity 6000.2.4f1
+Run 2026-12-17 01:58:05  |  Unity 6000.2.4f1
 
-**24 passed, 1 failed.** Items marked NEEDS HEADSET are outside what
+**25 passed, 1 failed.** Items marked NEEDS HEADSET are outside what
 automated testing can establish and must be judged on the Quest.
 
 ## Automated checks
@@ -17,13 +17,14 @@ automated testing can establish and must be judged on the Quest.
 | PASS | Session starts |  |
 | PASS | Session runs to completion | 42 trials started, 42 answered, 0 missed |
 | PASS | MocapFigure created |  |
-| PASS | Detection accepted and avatar freezes | 42 trials, 8916 frozen frames compared, largest joint movement 0.00 mm |
-| PASS | Direction selection reached | 3898 direction prompts driven |
+| PASS | Detection accepted and avatar freezes | 42 trials, 9066 frozen frames compared, largest joint movement 0.00 mm |
+| PASS | Direction selection reached | 3887 direction prompts driven |
 | PASS | All three representations used | Realistic, PointLight, StickFigure |
 | PASS | Several conditions presented | Straight, TurnRight30, TurnRight90, TurnRight60, TurnLeft90, TurnLeft60, TurnLeft30 |
 | PASS | Trials answered | 42 answered, 0 missed |
-| PASS | Camera never travels backwards within a trial | largest travel in a trial 3.69 m |
-| PASS | Trial log written | P001_20261217_015031.csv, 42 data rows |
+| PASS | Camera never travels backwards within a trial | largest travel in a trial 0.71 m |
+| PASS | Camera starts at the following distance (no zoom-in) | farthest 2.00 m, configured 2.00 m |
+| PASS | Trial log written | P001_20261217_015638.csv, 42 data rows |
 | PASS | Log column detection_rt_s |  |
 | PASS | Log column detection_rel_onset_ms |  |
 | PASS | Log column direction_rt_s |  |
@@ -55,5 +56,5 @@ automated testing can establish and must be judged on the Quest.
 - clip HOLD_90L_u4_normal_walk: 291 frames, T0 2.367 s, duration 4.83 s, validated=False
 - clip HOLD_90R_u4_normal_walk: 291 frames, T0 2.367 s, duration 4.83 s, validated=False
 - LeaderFollowCamera present: yes
-- Following distance during playback: 2.60 to 6.93 m
+- Following distance during playback: 2.00 to 2.00 m
 - States visited: Calibration -> Practice -> MotionPlayback -> DirectionSelection -> InterTrial -> TrialPreparation

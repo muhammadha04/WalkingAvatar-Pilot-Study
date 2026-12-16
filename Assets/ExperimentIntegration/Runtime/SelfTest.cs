@@ -240,6 +240,8 @@ namespace WalkingEyeExperiment
                 Check2("Camera never travels backwards within a trial", !travelWentBackwards && maxTravel > 0f,
                        travelWentBackwards ? "TravelledAlongAxis decreased during a trial"
                                            : string.Format(C, "largest travel in a trial {0:0.00} m", maxTravel));
+                Check2("Camera starts at the following distance (no zoom-in)", maxDist > 0f && maxDist < follow.followDistance + 0.25f,
+                       string.Format(C, "farthest {0:0.00} m, configured {1:0.00} m", maxDist, follow.followDistance));
                 if (maxDist > 0f)
                     Note("Following distance during playback", string.Format(C, "{0:0.00} to {1:0.00} m", minDist, maxDist));
             }

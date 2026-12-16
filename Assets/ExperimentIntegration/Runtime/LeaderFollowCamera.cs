@@ -54,8 +54,10 @@ namespace WalkingEyeExperiment
             if (!rig) { running = false; return; }
             axis = new Vector3(walkingAxis.x, 0f, walkingAxis.z);
             axis = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.forward;
-            // Always start from the same place, so trial 100 is framed exactly like trial 1.
+            // Start already at the following distance behind the leader, so every trial opens framed the same way and
+            // the view never has to catch up (which looked like a zoom-in). Measured from home, so nothing accumulates.
             ResetToHome();
+            rig.position += axis * (Vector3.Dot(leaderStart - rig.position, axis) - followDistance);
             rigStart = rig.position;
             offset = 0f;
             Frozen = false;
