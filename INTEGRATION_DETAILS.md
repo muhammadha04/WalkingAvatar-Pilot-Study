@@ -36,9 +36,9 @@ participant's actual eye-to-floor height before running.
 - `Assets/ExperimentIntegration/Editor`: scene preparation, checks, Quest build commands.
 - `IntegrationEvidence`: source originals, compile logs, dependency inventory, validation results.
 
-The existing Meta Movement SDK dependency initially points to
-`C:/Users/AmplitLab/Downloads/Unity-Movement-83.0.0/Unity-Movement-83.0.0`.
-Consult `Packages/manifest.json` for the final package location. Do not delete that source folder if the manifest still points to it.
+The Meta Movement SDK dependency is fetched by Unity from Meta's official repository, pinned to 83.0.0:
+`https://github.com/oculus-samples/Unity-Movement.git#v83.0.0`. No local copy is needed, but Git must be
+installed and the first project open needs internet access.
 
 ## Physical setup: Neon + Samsung Galaxy S25 + Quest 3 mount
 
