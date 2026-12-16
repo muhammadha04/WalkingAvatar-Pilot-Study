@@ -276,14 +276,14 @@ namespace WalkingEyeExperiment.Editor
             return report.ToString();
         }
 
-        [Serializable] class SourceInfo { public string id, sourceTake, source, license; }
+        [Serializable] class SourceInfo { public string id, sourceTake, source, license; public bool mirrored; }
 
         /// <summary>
         /// Bakes humanoid .anim clips under <paramref name="folder"/> (recorded motion capture retargeted onto the display
         /// character by SourceMotionRetarget) into Resources/&lt;outFolder&gt; - the same joint data, manifest and clip set as
-        /// <see cref="Bake"/>, without take splitting or mirroring (each clip is one independent recorded event).
+        /// <see cref="Bake"/>, without take splitting or mirroring (each clip is one recorded event, or its mirror image made by the exporter).
         /// &lt;folder&gt;/GuideClips.txt must name the character ("character: &lt;prefab&gt;"); GuideOnsets.txt gives each clip's
-        /// validated T0 (seconds in the clip); SourceIndex.txt (id | take | source | licence) gives the provenance.
+        /// validated T0 (seconds in the clip); SourceIndex.txt (id | take | source | licence | mirrored) gives the provenance.
         /// </summary>
         public static string BakeAnimFolder(string folder, string outFolder, bool activate)
         {
@@ -326,7 +326,7 @@ namespace WalkingEyeExperiment.Editor
                 foreach (var line in File.ReadAllLines(infoFile))
                 {
                     var p = line.Split('|');
-                    if (p.Length >= 4 && !line.StartsWith("#")) info[p[0].Trim()] = new SourceInfo { id = p[0].Trim(), sourceTake = p[1].Trim(), source = p[2].Trim(), license = p[3].Trim() };
+                    if (p.Length >= 4 && !line.StartsWith("#")) info[p[0].Trim()] = new SourceInfo { id = p[0].Trim(), sourceTake = p[1].Trim(), source = p[2].Trim(), license = p[3].Trim(), mirrored = p.Length >= 5 && p[4].Trim() == "1" };
                 }
             var clips = AssetDatabase.FindAssets("t:AnimationClip", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath).Distinct()
                 .Where(p => p.EndsWith(".anim", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
@@ -380,7 +380,7 @@ namespace WalkingEyeExperiment.Editor
                     var oc = Analyse(clip.name, clip.length, data, frames, report, t0Override);
                     if (oc == null) continue;
                     info.TryGetValue(clip.name, out var si);
-                    oc.sourceTake = si != null ? si.sourceTake : clip.name; oc.mirrored = false;
+                    oc.sourceTake = si != null ? si.sourceTake : clip.name; oc.mirrored = si != null && si.mirrored;
                     oc.t0Method = oc.t0IsPseudo ? "pseudo (straight walk)" : t0Method;
                     string id = Sanitize(clip.name);
                     while (!used.Add(id)) id += "_b";
@@ -410,7 +410,10 @@ namespace WalkingEyeExperiment.Editor
                 axes = "Unity (left-handed, Y up); +Z = walking direction before T0; hips at T0 over the origin; y = 0 = the ground the clip was made on",
                 format = "float32 little-endian, frames x joints x 3",
                 attribution = "Recorded motion capture retargeted onto the display character with Unity humanoid retargeting. " + string.Join(" ", licences),
-                conversion = "Each clip = one continuous excerpt of one recording (no splicing, no mirroring), converted to a humanoid clip with HumanPoseHandler and played on the display character. Joint centres = the character's own humanoid skeleton joints, sampled at 60 Hz from the same AnimationClip the realistic character plays (PlayableGraph, root motion off).",
+                conversion = (outClips.Any(c => c.mirrored)
+                    ? "Each clip = one continuous excerpt of one recording (no splicing). Clips with mirrored = true are the left-right mirror image of that recording (reflected before retargeting, left and right joints swapped), not independent recordings; all others are as recorded. Each was converted"
+                    : "Each clip = one continuous excerpt of one recording (no splicing, no mirroring), converted")
+                    + " to a humanoid clip with HumanPoseHandler and played on the display character. Joint centres = the character's own humanoid skeleton joints, sampled at 60 Hz from the same AnimationClip the realistic character plays (PlayableGraph, root motion off).",
                 joints = MocapClipLibrary.JointNames,
                 clips = outClips.ToArray()
             };

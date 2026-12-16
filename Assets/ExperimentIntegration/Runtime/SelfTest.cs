@@ -110,14 +110,12 @@ namespace WalkingEyeExperiment
             PerceptionPilotDemoRunner runner = null;
             MocapFigure figure = null;
             waited = Time.realtimeSinceStartup;
-            while ((runner == null || figure == null) && Time.realtimeSinceStartup - waited < 25f)
+            while (runner == null && Time.realtimeSinceStartup - waited < 25f)
             {
                 runner = FindFirstObjectByType<PerceptionPilotDemoRunner>();
-                figure = FindFirstObjectByType<MocapFigure>();
                 yield return null;
             }
             Check2("Pilot runner created", runner != null);
-            Check2("MocapFigure created", figure != null);
             if (runner == null) yield break;
             runner.developmentMode = true;
 
@@ -156,8 +154,9 @@ namespace WalkingEyeExperiment
             var modesSeen  = new HashSet<MocapFigure.Mode>();
             var maneuversSeen = new HashSet<ManeuverType>();
             float minDist = float.MaxValue, maxDist = 0f;
-            float lastTravel = -1f; bool travelWentBackwards = false;
-            Vector3 frozenPos = Vector3.zero; bool freezeOk = true, freezeTested = false;
+            int trialSeen = -1;
+            float lastTravel = -1f, maxTravel = 0f; bool travelWentBackwards = false;
+            Vector3[] frozenPose = null; float maxDrift = 0f; int frozenTrials = 0, frozenFrames = 0;
             float stateEntered = Time.realtimeSinceStartup;
             var prevState = runner.CurrentState;
             int detections = 0, directions = 0;
@@ -172,11 +171,16 @@ namespace WalkingEyeExperiment
                 modesSeen.Add(runner.LastMode);
                 maneuversSeen.Add(runner.LastManeuver);
 
-                if (follow != null)
+                // The runner creates the figure only after the "ready" press, and hides it between trials.
+                if (figure == null) figure = FindFirstObjectByType<MocapFigure>(FindObjectsInactive.Include);
+                if (runner.TrialsStarted != trialSeen) { trialSeen = runner.TrialsStarted; lastTravel = -1f; frozenPose = null; }
+
+                // Compared within one trial only: every trial deliberately starts again from zero.
+                if (follow != null && (st == ExperimentState.MotionPlayback || st == ExperimentState.DirectionSelection))
                 {
                     float travel = follow.TravelledAlongAxis;
                     if (lastTravel >= 0f && travel < lastTravel - 1e-4f) travelWentBackwards = true;
-                    lastTravel = travel;
+                    lastTravel = travel; maxTravel = Mathf.Max(maxTravel, travel);
                 }
                 if (figure != null && Camera.main != null)
                 {
@@ -191,13 +195,21 @@ namespace WalkingEyeExperiment
                     case ExperimentState.MotionPlayback:
                         if (inState > 0.6f) { XrInput.ScriptDetect = true; detections++; }
                         break;
-                    case ExperimentState.Freeze:
-                        if (!freezeTested && figure != null) { frozenPos = figure.transform.position; freezeTested = true; }
-                        else if (figure != null && Vector3.Distance(frozenPos, figure.transform.position) > 0.01f) freezeOk = false;
-                        break;
                     case ExperimentState.DirectionSelection:
-                        XrInput.ScriptDirection = DirectionFor(runner.LastManeuver);
-                        directions++;
+                        // Detection, Freeze and DirectionSelection follow one another within a single frame, so Freeze
+                        // itself is never visible here. The avatar stays frozen on screen throughout this state.
+                        if (figure != null)
+                        {
+                            var now = VisiblePose(figure);
+                            if (frozenPose == null) { frozenPose = now; frozenTrials++; }
+                            else
+                            {
+                                frozenFrames++;
+                                for (int j = 0; j < now.Length; j++) maxDrift = Mathf.Max(maxDrift, Vector3.Distance(frozenPose[j], now[j]));
+                            }
+                        }
+                        // Answer after a short wait, so there are frozen frames to compare.
+                        if (inState > 0.3f) { XrInput.ScriptDirection = DirectionFor(runner.LastManeuver); directions++; }
                         break;
                     default:
                         if (inState > 0.4f) XrInput.ScriptContinue = true;
@@ -212,9 +224,10 @@ namespace WalkingEyeExperiment
                                             runner.TrialsStarted, runner.TrialsAnswered, runner.TrialsMissed)
                             : "timed out after " + Timeout + " s in state " + runner.CurrentState);
 
-            Check2("Detection accepted and avatar freezes", statesSeen.Contains(ExperimentState.Freeze) && freezeOk,
-                   statesSeen.Contains(ExperimentState.Freeze) ? (freezeOk ? "avatar stationary while frozen" : "avatar MOVED while frozen")
-                                                               : "Freeze state never entered");
+            Check2("MocapFigure created", figure != null);
+            Check2("Detection accepted and avatar freezes", frozenFrames > 0 && maxDrift < 0.001f,
+                   string.Format(C, "{0} trials, {1} frozen frames compared, largest joint movement {2:0.00} mm",
+                                 frozenTrials, frozenFrames, maxDrift * 1000f));
             Check2("Direction selection reached", statesSeen.Contains(ExperimentState.DirectionSelection),
                    directions + " direction prompts driven");
             Check2("All three representations used", modesSeen.Count >= 3, string.Join(", ", modesSeen));
@@ -224,8 +237,9 @@ namespace WalkingEyeExperiment
 
             if (follow != null)
             {
-                Check2("Camera never travels backwards", !travelWentBackwards,
-                       travelWentBackwards ? "TravelledAlongAxis decreased" : string.Format(C, "final travel {0:0.00} m", lastTravel));
+                Check2("Camera never travels backwards within a trial", !travelWentBackwards && maxTravel > 0f,
+                       travelWentBackwards ? "TravelledAlongAxis decreased during a trial"
+                                           : string.Format(C, "largest travel in a trial {0:0.00} m", maxTravel));
                 if (maxDist > 0f)
                     Note("Following distance during playback", string.Format(C, "{0:0.00} to {1:0.00} m", minDist, maxDist));
             }
@@ -242,10 +256,10 @@ namespace WalkingEyeExperiment
                 Check2("Trial log written", lines.Length > 1, csv.Name + ", " + (lines.Length - 1) + " data rows");
                 var header = lines[0].Split(',');
                 foreach (var col in new[] { "detection_rt_s", "detection_rel_onset_ms", "direction_rt_s",
-                                            "trial_outcome", "camera_travel_m" })
+                                            "trial_outcome", "camera_travel_m", "step_height_m" })
                     Check2("Log column " + col, header.Contains(col));
                 int cols = header.Length;
-                bool widthOk = lines.Skip(1).All(l => l.Split(',').Length == cols);
+                bool widthOk = lines.Skip(1).All(l => CsvFieldCount(l) == cols);
                 Check2("Every log row has the full column count", widthOk, cols + " columns");
                 Fail("Log records BOTH trajectory-onset definitions and raw trajectory",
                      "not implemented yet: the log carries one T0 only, and no raw pelvis trajectory");
@@ -269,6 +283,30 @@ namespace WalkingEyeExperiment
             Manual("Gaze-contingent RP simulation", "needs a headset with eye tracking; not exercised here");
             Manual("Quest 3 standalone performance", "frame rate and thermals");
             XrInput.ScriptedInput = false;
+        }
+
+        /// <summary>World positions of everything that shows the pose: the figure's joints (point-light and stick figure
+        /// are drawn from them) and, for the realistic avatar, the bones of the character itself.</summary>
+        static Vector3[] VisiblePose(MocapFigure figure)
+        {
+            var p = figure.Joints.Select(j => j.position).ToList();
+            var animator = figure.CurrentMode == MocapFigure.Mode.Realistic && figure.Avatar
+                ? figure.Avatar.GetComponentInChildren<Animator>() : null;
+            if (animator && animator.isHuman)
+                for (int b = 0; b < (int)HumanBodyBones.LastBone; b++)
+                {
+                    var bone = animator.GetBoneTransform((HumanBodyBones)b);
+                    if (bone) p.Add(bone.position);
+                }
+            return p.ToArray();
+        }
+
+        /// <summary>Fields in one CSV row; commas inside quotes (t0_method has one) do not separate fields.</summary>
+        static int CsvFieldCount(string line)
+        {
+            int n = 1; bool quoted = false;
+            foreach (char ch in line) { if (ch == '"') quoted = !quoted; else if (ch == ',' && !quoted) n++; }
+            return n;
         }
 
         static ResponseDirection DirectionFor(ManeuverType m)

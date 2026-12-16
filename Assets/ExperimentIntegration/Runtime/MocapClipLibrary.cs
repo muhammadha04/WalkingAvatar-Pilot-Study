@@ -38,6 +38,23 @@ namespace WalkingEyeExperiment
             // of that recording, and how T0 was determined.
             public string sourceTake, t0Method;
             public bool mirrored;
+
+            /// <summary>Where the motion comes from (the "walker" log column): HOLD, Zenodo, LAFAN1, CMU or iClone.
+            /// Retargeted recordings name their dataset before the colon in sourceTake ("HOLD:S0_normal_walk_0"); iClone
+            /// takes have no prefix but do have an animation clip; the original CMU joint data has neither.</summary>
+            public string SourceLabel
+            {
+                get
+                {
+                    int colon = string.IsNullOrEmpty(sourceTake) ? -1 : sourceTake.IndexOf(':');
+                    if (colon > 0)
+                    {
+                        string dataset = sourceTake.Substring(0, colon);
+                        return dataset.StartsWith("Zenodo", StringComparison.Ordinal) ? "Zenodo" : dataset; // "Zenodo12818935"
+                    }
+                    return string.IsNullOrEmpty(animClip) ? "CMU" : "iClone";
+                }
+            }
         }
         /// <summary>Recorded CMU skeleton of one subject: joint names, parent indices, rest offsets (m, Unity axes).</summary>
         [Serializable] public class Skeleton { public string id; public string[] names; public int[] parents; public float[] offsets; }

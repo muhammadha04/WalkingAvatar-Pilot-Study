@@ -3,7 +3,7 @@
     "axes": "Unity (left-handed, Y up); +Z = walking direction before T0; hips at T0 over the origin; y = 0 = the ground the clip was made on",
     "format": "float32 little-endian, frames x joints x 3",
     "attribution": "Recorded motion capture retargeted onto the display character with Unity humanoid retargeting. CC BY 4.0 (RAI Institute / Boston Dynamics)",
-    "conversion": "Each clip = one continuous excerpt of one recording (no splicing, no mirroring), converted to a humanoid clip with HumanPoseHandler and played on the display character. Joint centres = the character's own humanoid skeleton joints, sampled at 60 Hz from the same AnimationClip the realistic character plays (PlayableGraph, root motion off).",
+    "conversion": "Each clip = one continuous excerpt of one recording (no splicing). Clips with mirrored = true are the left-right mirror image of that recording (reflected before retargeting, left and right joints swapped), not independent recordings; all others are as recorded. Each was converted to a humanoid clip with HumanPoseHandler and played on the display character. Joint centres = the character's own humanoid skeleton joints, sampled at 60 Hz from the same AnimationClip the realistic character plays (PlayableGraph, root motion off).",
     "joints": [
         "Hips",
         "Spine",
@@ -57,7 +57,7 @@
             "canonZ": -0.08784985542297363,
             "sourceTake": "HOLD:S0_normal_walk_0",
             "t0Method": "first departure of the gait-template-removed hips path in the original recording (source analysis, HOLD S0_normal_walk_0 at 22.932 s)",
-            "mirrored": false
+            "mirrored": true
         },
         {
             "id": "HOLD_30R_S0_normal_walk_0",
@@ -109,7 +109,7 @@
             "canonZ": 1.2025835514068604,
             "sourceTake": "HOLD:S5_normal_walk_0",
             "t0Method": "first departure of the gait-template-removed hips path in the original recording (source analysis, HOLD S5_normal_walk_0 at 47.348 s)",
-            "mirrored": false
+            "mirrored": true
         },
         {
             "id": "HOLD_60R_S5_normal_walk_0",
@@ -161,7 +161,7 @@
             "canonZ": -0.1619899868965149,
             "sourceTake": "HOLD:u4_normal_walk",
             "t0Method": "first departure of the gait-template-removed hips path in the original recording (source analysis, HOLD u4_normal_walk at 8.158 s)",
-            "mirrored": false
+            "mirrored": true
         },
         {
             "id": "HOLD_90R_u4_normal_walk",

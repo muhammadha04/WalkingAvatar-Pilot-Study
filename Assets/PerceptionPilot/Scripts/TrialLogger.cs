@@ -24,7 +24,9 @@ namespace PerceptionPilot
             // that press against the objective movement onset (negative = before it). direction_rt_s is measured
             // separately, from the freeze to the thumbstick answer.
             "detection_rt_s","detection_rel_onset_ms","direction_rt_s","trial_outcome","motion_validation_status",
-            "camera_x","camera_y","camera_z","camera_yaw_deg","camera_travel_m"
+            "camera_x","camera_y","camera_z","camera_yaw_deg","camera_travel_m",
+            // Recorded height change of the walker (m, up positive); stairs trials only, empty for every other maneuver.
+            "step_height_m"
         };
 
         readonly StreamWriter _w;

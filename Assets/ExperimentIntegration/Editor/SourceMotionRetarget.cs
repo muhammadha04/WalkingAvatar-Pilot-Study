@@ -19,7 +19,8 @@ namespace WalkingEyeExperiment.Editor
     ///  2. every recorded frame is posed on that skeleton and read back as a human pose (HumanPoseHandler: body position,
     ///     body rotation, muscles);
     ///  3. the poses are written as a humanoid AnimationClip (RootT/RootQ + muscle curves), which any humanoid character -
-    ///     here HD Aaron - plays. Nothing is smoothed, filtered, mirrored, spliced or edited.
+    ///     here HD Aaron - plays. Nothing is smoothed, filtered, mirrored, spliced or edited here;
+    ///     events the exporter already mirrored say so ("mirrored": true), and that is carried into SourceIndex.txt.
     /// Each clip is one continuous excerpt of one recording. Output: Assets/SourceMotion/Retargeted/&lt;event&gt;.anim plus
     /// GuideClips.txt / GuideOnsets.txt / SourceIndex.txt, then GuideMotionBaker.BakeAnimFolder bakes the joint data for the
     /// point-light and stick figures from the same clips on the same character.
@@ -43,6 +44,7 @@ namespace WalkingEyeExperiment.Editor
             public string id, source, trial, direction, license;
             public float fps, t0, t0InTrial, excerptStartInTrial, approachBeforeT0, turnDeg;
             public int frames;
+            public bool mirrored;   // the exporter reflected this event left-right (absent = false = as recorded)
             public string[] names;
             public int[] parents;
             public float[] offsets, rest, root, rot;
@@ -94,7 +96,7 @@ namespace WalkingEyeExperiment.Editor
             if (files.Length == 0) return "no event files in " + eventsDir;
             Directory.CreateDirectory(ClipFolder);
             var onsets = new StringBuilder("# <clip> <T0 s in the clip> <method>  (written by SourceMotionRetarget from the source analysis)\n");
-            var index = new StringBuilder("# id | source take | source | licence\n");
+            var index = new StringBuilder("# id | source take | source | licence | mirrored (1 = left-right mirror image of the take)\n");
             var names = new List<string>();
             // <events>/../exclude.txt: "<id> <reason>" - retargeted for the record, but left out of the stimulus set.
             var exclude = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -132,7 +134,7 @@ namespace WalkingEyeExperiment.Editor
                         ? $"Full-Body 3D Human Gait Dataset (Zenodo 12818935, CC BY 4.0), Xsens Awinda 60 Hz, {ev.trial}, {window}; "
                           + "joint rotations derived from segment positions; head orientation ESTIMATED, not measured"
                         : $"{ev.source} {ev.trial}, {window}";
-                    index.AppendLine($"{ev.id} | {ev.source}:{ev.trial} | {src} | {ev.license}");
+                    index.AppendLine($"{ev.id} | {ev.source}:{ev.trial} | {src} | {ev.license} | {(ev.mirrored ? 1 : 0)}");
                     report.AppendLine($"OK {ev.id}: {ev.frames} frames @ {ev.fps:0} Hz, {clip.length:0.00} s, T0 {ev.t0:0.000} s, approach {ev.approachBeforeT0:0.00} s, turn {ev.turnDeg:+0.0;-0.0}° {note}");
                 }
             }

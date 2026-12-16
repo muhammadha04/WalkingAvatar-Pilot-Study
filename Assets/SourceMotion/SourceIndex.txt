@@ -1,7 +1,7 @@
-# id | source take | source | licence
-HOLD_30L_S0_normal_walk_0 | HOLD:S0_normal_walk_0 | HOLD S0_normal_walk_0, 20.816-24.724 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
-HOLD_30R_S0_normal_walk_0 | HOLD:S0_normal_walk_0 | HOLD S0_normal_walk_0, 20.816-24.724 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
-HOLD_60L_S5_normal_walk_0 | HOLD:S5_normal_walk_0 | HOLD S5_normal_walk_0, 45.640-49.640 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
-HOLD_60R_S5_normal_walk_0 | HOLD:S5_normal_walk_0 | HOLD S5_normal_walk_0, 45.640-49.640 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
-HOLD_90L_u4_normal_walk | HOLD:u4_normal_walk | HOLD u4_normal_walk, 5.791-10.633 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
-HOLD_90R_u4_normal_walk | HOLD:u4_normal_walk | HOLD u4_normal_walk, 5.791-10.633 s | CC BY 4.0 (RAI Institute / Boston Dynamics)
+# id | source take | source | licence | mirrored (1 = left-right mirror image of the take)
+HOLD_30L_S0_normal_walk_0 | HOLD:S0_normal_walk_0 | HOLD S0_normal_walk_0, 20.816-24.724 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 1
+HOLD_30R_S0_normal_walk_0 | HOLD:S0_normal_walk_0 | HOLD S0_normal_walk_0, 20.816-24.724 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 0
+HOLD_60L_S5_normal_walk_0 | HOLD:S5_normal_walk_0 | HOLD S5_normal_walk_0, 45.640-49.640 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 1
+HOLD_60R_S5_normal_walk_0 | HOLD:S5_normal_walk_0 | HOLD S5_normal_walk_0, 45.640-49.640 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 0
+HOLD_90L_u4_normal_walk | HOLD:u4_normal_walk | HOLD u4_normal_walk, 5.791-10.633 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 1
+HOLD_90R_u4_normal_walk | HOLD:u4_normal_walk | HOLD u4_normal_walk, 5.791-10.633 s | CC BY 4.0 (RAI Institute / Boston Dynamics) | 0

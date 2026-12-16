@@ -471,6 +471,7 @@ namespace WalkingEyeExperiment
             double detectionRt = detected ? cutoffRt : double.NaN;
             Vector3 camPos; Quaternion camRot;
             if (follow) follow.Sample(out camPos, out camRot); else { camPos = Vector3.zero; camRot = Quaternion.identity; }
+            float camTravel = follow ? follow.TravelledAlongAxis : float.NaN; // read now: EndTrial resets it before the row is written
 
             // Last shown position: the recorded root over the ground it was walking on.
             Vector3 lastShown = worldBuffer[MocapClipLibrary.Hips];
@@ -522,7 +523,7 @@ namespace WalkingEyeExperiment
                     AppearanceLabel(avatarMode), simulatedRp ? "SimulatedRP" : "Full",
                     indexInBlock + 1, trialNumber, trial.practice, trial.catchTrial, MocapClipLibrary.Folder,
                     trial.maneuver.ToString(), ManeuverInfo.Category(trial.maneuver).ToString(), trueAngle,
-                    clip.info.id + (clip.Spliced.Length > 0 ? " [lead-in " + clip.Spliced + "]" : ""), clip.animation ? "iClone" : "CMU" + clip.info.subject, clip.info.trial, clip.T0, clip.info.t0IsPseudo,
+                    clip.info.id + (clip.Spliced.Length > 0 ? " [lead-in " + clip.Spliced + "]" : ""), clip.info.SourceLabel, clip.info.trial, clip.T0, clip.info.t0IsPseudo,
                     trial.catchTrial ? "full" : trial.cutoffMs, clip.T0 + startTime, clip.T0 + endTime, cutoffTime - startTime,
                     Vector3.Dot(target - standPosition, standForward), actualD, actualLateral, responseResult.category.ToString(), responseResult.hasAngle,
                     responseResult.angleDeg, correct, angleError, responseResult.rtSeconds,
@@ -535,7 +536,8 @@ namespace WalkingEyeExperiment
                     // direction answer then took, and where the camera was when everything froze.
                     detected ? cutoffRt - stimOn : double.NaN, detectionRelToOnsetMs, responseResult.rtSeconds,
                     state.LastOutcome.ToString(), clip.info.validated ? "validated" : "unvalidated",
-                    camPos.x, camPos.y, camPos.z, camRot.eulerAngles.y, follow ? follow.TravelledAlongAxis : float.NaN);
+                    camPos.x, camPos.y, camPos.z, camRot.eulerAngles.y, camTravel,
+                    ManeuverInfo.IsStairs(trial.maneuver) ? clip.info.measuredRiseM : float.NaN);
 
             if (trial.practice)
             {
